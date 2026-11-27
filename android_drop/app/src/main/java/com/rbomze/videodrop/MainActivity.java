@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
 
     // home tab
     private EditText port, token;
-    private TextView status, addrView, certView, logView;
+    private TextView status, addrView, nameView, certView, logView;
+    private static String cachedIp, cachedName; // reverse-DNS name of this TV, looked up once per address
     // service tab
     private TextView svcStatus;
 
@@ -143,6 +144,9 @@ public class MainActivity extends Activity {
         addrView = text("", 18, true);
         addrView.setTypeface(Typeface.MONOSPACE);
         body.addView(addrView);
+        nameView = text("", 14, false);
+        nameView.setTypeface(Typeface.MONOSPACE);
+        body.addView(nameView);
         certView = text("", 12, false);
         certView.setTypeface(Typeface.MONOSPACE);
         certView.setPadding(0, dp(6), 0, 0);
@@ -201,6 +205,7 @@ public class MainActivity extends Activity {
         status.setText(on ? "● Running" : "○ Stopped");
         status.setTextColor(on ? GOOD : DIM);
         addrView.setText(localIp() + ":" + p.getInt("port", 8765));
+        showName();
         certView.setText("Certificate fingerprint (SHA-256):\n" + TlsSupport.fingerprint());
     }
 
@@ -277,6 +282,26 @@ public class MainActivity extends Activity {
             String all = DropLog.text(null);
             logView.setText(all.isEmpty() ? "(nothing yet)" : all);
         }
+    }
+
+    /** The name your router's DNS has for this TV (e.g. "sonytv.lan"), shown under the address if there is one. */
+    private void showName() {
+        final String ip = localIp();
+        if (ip.startsWith("<")) return;
+        if (ip.equals(cachedIp)) { setName(cachedName); return; }
+        new Thread(() -> {
+            String n = null;
+            try {
+                String h = InetAddress.getByName(ip).getCanonicalHostName();
+                if (h != null && !h.isEmpty() && !h.equals(ip)) n = h.replaceAll("\\.$", "");
+            } catch (Exception ignored) {}
+            final String name = n;
+            runOnUiThread(() -> { cachedIp = ip; cachedName = name; setName(name); });
+        }).start();
+    }
+
+    private void setName(String name) {
+        if (nameView != null && current == 0) nameView.setText(name == null ? "" : "also: " + name + ":" + p.getInt("port", 8765));
     }
 
     // ---- helpers ----

@@ -81,7 +81,7 @@ See [Building from source](#building-from-source) below. It needs JDK 21, Gradle
 4. Open the **Services** tab: each service shows whether its app is installed or not found.
 5. Give the TV a fixed IP address in your router, or the droppers stop working when it changes.
 
-The **Config** tab shows the TV's address, the certificate fingerprint and the latest drops.
+The **Config** tab shows the TV's address, the certificate fingerprint and the latest drops. If your router's DNS has a name for the TV, it is shown under the address (for example `sonytv.lan:8765`); you can enter that name instead of the IP in the droppers. The certificate trust in the VideoDropper app is kept per address, so after switching between the IP and the name you confirm the fingerprint once more.
 
 ### 2a. Phone: VideoDropper
 
