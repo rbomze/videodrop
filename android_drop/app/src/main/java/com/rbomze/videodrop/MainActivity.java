@@ -37,7 +37,8 @@ public class MainActivity extends Activity {
     // home tab
     private EditText port, token;
     private TextView status, addrView, nameView, certView, logView;
-    private ImageView qrView;
+    private static final String PHONE_APP_URL = "https://github.com/rbomze/videodrop/releases/latest/download/video_dropper.apk";
+    private ImageView qrView, appQrView;
     private Button permBtn;
     private TextView permHint;
     private static String cachedIp, cachedName; // reverse-DNS name of this TV, looked up once per address
@@ -168,16 +169,18 @@ public class MainActivity extends Activity {
         certView.setPadding(0, dp(10), 0, 0);
         info.addView(certView);
         tv.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout qr = new LinearLayout(this);
-        qr.setOrientation(LinearLayout.VERTICAL);
-        qr.setGravity(Gravity.CENTER_HORIZONTAL);
-        qr.setPadding(dp(16), 0, dp(40), 0);
+        // two QR codes: the download of the phone app (always the latest release), then the setup link
+        appQrView = new ImageView(this);
         qrView = new ImageView(this);
-        qr.addView(qrView, new LinearLayout.LayoutParams(-2, -2));
-        TextView qrHint = text("Scan to set up VideoDropper.\nContains the password.", 12, false);
-        qrHint.setGravity(Gravity.CENTER_HORIZONTAL);
-        qr.addView(qrHint);
-        tv.addView(qr, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout appBlock = qrBlock(R.drawable.ic_phone, "Get the phone app", appQrView);
+        LinearLayout setupBlock = qrBlock(R.drawable.ic_setup, "Set up VideoDropper\n(contains the password)", qrView);
+        // a fixed width gives the captions room, so they wrap predictably
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(140), -2);
+        alp.rightMargin = dp(56);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(150), -2);
+        slp.rightMargin = dp(40);
+        tv.addView(appBlock, alp);
+        tv.addView(setupBlock, slp);
         body.addView(tv);
 
         body.addView(heading("Settings"));
@@ -362,24 +365,55 @@ public class MainActivity extends Activity {
      */
     private void updateQr() {
         if (qrView == null) return;
+        boolean[][] setup = null;
         final String ip = localIp();
-        if (ip.startsWith("<")) { qrView.setImageDrawable(null); return; }
-        String host = ip.equals(cachedIp) && cachedName != null ? cachedName : ip;
-        boolean[][] m;
-        try {
-            m = QrCode.encode("videodrop://setup?h=" + URLEncoder.encode(host, "UTF-8") + "&p=" + p.getInt("port", 8765)
-                + "&t=" + URLEncoder.encode(p.getString("token", "changeme"), "UTF-8") + "&f=" + TlsSupport.fingerprint().replace(":", ""));
-        } catch (Exception e) { qrView.setImageDrawable(null); return; } // e.g. a password too long for a QR code
-        int quiet = 3, n = m.length + 2 * quiet;
-        int scale = Math.max(4, dp(100) / n); // about 100dp wide: small, but still easy to scan from a metre or two
-        int[] px = new int[n * scale * n * scale];
-        for (int y = 0; y < n * scale; y++)
-            for (int x = 0; x < n * scale; x++) {
+        if (!ip.startsWith("<")) {
+            String host = ip.equals(cachedIp) && cachedName != null ? cachedName : ip;
+            try {
+                setup = QrCode.encode("videodrop://setup?h=" + URLEncoder.encode(host, "UTF-8") + "&p=" + p.getInt("port", 8765)
+                    + "&t=" + URLEncoder.encode(p.getString("token", "changeme"), "UTF-8") + "&f=" + TlsSupport.fingerprint().replace(":", ""));
+            } catch (Exception e) { setup = null; } // e.g. a password too long for a QR code
+        }
+        boolean[][] app = QrCode.encode(PHONE_APP_URL);
+        // both codes sit on the same size of white square: the smaller code just gets a wider margin
+        int outer = Math.max(app.length, setup == null ? 0 : setup.length) + 6;
+        showCode(appQrView, app, outer);
+        if (setup == null) qrView.setImageDrawable(null); else showCode(qrView, setup, outer);
+    }
+
+    /** Draws the QR code, dark on a white square of outer x outer modules (the code is centred). */
+    private void showCode(ImageView view, boolean[][] m, int outer) {
+        int quiet = (outer - m.length) / 2;
+        int scale = Math.max(4, dp(128) / outer); // big enough to scan easily from a metre or two
+        int size = outer * scale;
+        int[] px = new int[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++) {
                 int mx = x / scale - quiet, my = y / scale - quiet;
                 boolean dark = mx >= 0 && my >= 0 && mx < m.length && my < m.length && m[my][mx];
-                px[y * n * scale + x] = dark ? 0xFF000000 : 0xFFFFFFFF;
+                px[y * size + x] = dark ? 0xFF000000 : 0xFFFFFFFF;
             }
-        qrView.setImageBitmap(Bitmap.createBitmap(px, n * scale, n * scale, Bitmap.Config.ARGB_8888));
+        view.setImageBitmap(Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888));
+    }
+
+    /** A small icon above a QR code, with a short caption below it. */
+    private LinearLayout qrBlock(int icon, String caption, ImageView code) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(icon);
+        ic.setColorFilter(0xFFAAAAAA);
+        b.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+        cp.topMargin = dp(6);
+        b.addView(code, cp);
+        TextView t = text(caption, 12, false);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
+        tp.topMargin = dp(4);
+        b.addView(t, tp);
+        return b;
     }
 
     /** The name your router's DNS has for this TV (e.g. "sonytv.lan"), shown under the address if there is one. */

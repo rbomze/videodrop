@@ -85,9 +85,9 @@ The **Config** tab shows the TV's address, the certificate fingerprint and the l
 
 ### 2a. Phone: VideoDropper
 
-1. Install `video_dropper.apk` on the phone.
+1. Install `video_dropper.apk` on the phone. The easy way: on the TV's **Config** tab, scan the left QR code (the one with the phone icon). It opens the download of the newest VideoDropper (`https://github.com/rbomze/videodrop/releases/latest/download/video_dropper.apk`).
 2. Set it up, either:
-   - **with the QR code (easiest):** on the TV, open the **Config** tab: the QR code is to the right of the address. Scan it with the phone's camera (or any QR scanner) and open the link. VideoDropper asks **Set up this TV?**; tap **Set up**. This fills in the address (the router's name for the TV if it has one, otherwise the IP), the port and the password, and trusts exactly the TV's certificate (its fingerprint is in the code), so there is nothing to type or compare; or
+   - **with the QR code (easiest):** on the TV, open the **Config** tab: the right QR code (the one with the wrench icon) is the setup code. Scan it with the phone's camera (or any QR scanner) and open the link. VideoDropper asks **Set up this TV?**; tap **Set up**. This fills in the address (the router's name for the TV if it has one, otherwise the IP), the port and the password, and trusts exactly the TV's certificate (its fingerprint is in the code), so there is nothing to type or compare; or
    - **by hand:** open VideoDropper, enter the TV's **IP address**, **port** and **password** (leave **HTTPS** on), tap **Trust certificate…**, compare the fingerprint with the one shown on the TV, and confirm. This is needed once for each address.
 3. Tap **Test connection**; it should say *Connected*.
 4. In any app (Disney+, ZDF, ARD, a browser, …) tap **Share** and choose **VideoDropper**. The video opens on the TV.
