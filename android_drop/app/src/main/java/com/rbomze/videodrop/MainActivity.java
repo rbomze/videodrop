@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_launcher);
         head.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
-        TextView title = text("Video Drop", 28, true);
+        TextView title = text("VideoDrop", 28, true);
         title.setPadding(dp(16), 0, 0, 0);
         head.addView(title);
         body.addView(head);
@@ -163,9 +163,9 @@ public class MainActivity extends Activity {
         body.addView(text("Change the default password. Anyone on your network who knows it can open videos on this TV.", 12, false));
 
         body.addView(heading("How to use"));
-        body.addView(text("1. Install Video Dropper on your phone.\n"
+        body.addView(text("1. Install VideoDropper on your phone.\n"
           + "2. Enter this TV's address and password there, and trust its certificate once.\n"
-          + "3. In any app, tap Share and pick Video Dropper.", 14, false));
+          + "3. In any app, tap Share and pick VideoDropper.", 14, false));
 
         body.addView(heading("Recent drops"));
         logView = text("", 13, false);
@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
         body.addView(logView);
 
         body.addView(heading("Launch permission"));
-        body.addView(text("Android only lets background apps open other apps if “Display over other apps” is allowed for Video Drop. Required once.", 14, false));
+        body.addView(text("Android only lets background apps open other apps if “Display over other apps” is allowed for VideoDrop. Required once.", 14, false));
         Button overlay = button("Open permission settings");
         body.addView(overlay);
 
@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
         });
         overlay.setOnClickListener(v -> {
             try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
-            catch (Exception e) { status.setText("Enable “Display over other apps” for Video Drop in system settings"); }
+            catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); }
         });
 
         boolean on = p.getBoolean("enabled", true);

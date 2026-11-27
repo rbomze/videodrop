@@ -13,8 +13,8 @@
             </intent-filter>
         </activity>
 
-        <!-- share target: Share → Video Dropper sends the link to the TV -->
-        <activity android:name=".ShareActivity" android:exported="true" android:label="Video Dropper"
+        <!-- share target: Share → VideoDropper sends the link to the TV -->
+        <activity android:name=".ShareActivity" android:exported="true" android:label="VideoDropper"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"
             android:taskAffinity="" android:noHistory="true">
             <intent-filter>

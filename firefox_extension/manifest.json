@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Video Dropper",
+  "name": "VideoDropper",
   "version": "0.14",
-  "description": "Send the current video page to your Android TV: the Video Drop app there opens it in the matching streaming app.",
+  "description": "Send the current video page to your Android TV: the VideoDrop app there opens it in the matching streaming app.",
   "icons": {
     "48": "icons/icon-48.png",
     "64": "icons/icon-64.png",
@@ -34,7 +34,7 @@
     "open_in_tab": false
   },
   "action": {
-    "default_title": "Send this page to the TV (Video Dropper)",
+    "default_title": "Send this page to the TV (VideoDropper)",
     "default_icon": "icons/icon.svg",
     "default_area": "navbar",
     "default_popup": "popup.html"

@@ -32,7 +32,7 @@ public class TlsSupport {
             .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256,
                         KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
-            .setCertificateSubject(new X500Principal("CN=Video Drop"))
+            .setCertificateSubject(new X500Principal("CN=VideoDrop"))
             .setCertificateSerialNumber(BigInteger.valueOf(now))
             .setCertificateNotBefore(new Date(now - 24L * 3600 * 1000))
             .setCertificateNotAfter(new Date(now + 3650L * 24 * 3600 * 1000))

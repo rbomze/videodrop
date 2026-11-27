@@ -84,7 +84,7 @@ async function init() {
     if (document.visibilityState === "visible" && looksComplete(cfg.ip) && needsTrust(cfg)) verify(false);
   });
 
-  $("ver").textContent = "Video Dropper v" + browser.runtime.getManifest().version;
+  $("ver").textContent = "VideoDropper v" + browser.runtime.getManifest().version;
   // page already open when a new warning arrives
   browser.storage.onChanged.addListener(async (ch) => {
     if (ch.warning) showWarning(ch.warning.newValue || "", true);

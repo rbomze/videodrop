@@ -1,12 +1,12 @@
-# Video Drop
+# VideoDrop
 
 Send a video link from your phone or browser to your Android TV, and it opens in the right streaming app: SmartTube, ZDF, ARD, arte, Disney+, Prime Video, or any other app you add.
 
 ```
  ┌───────────────────────┐
  │ Phone: share a link   │──┐
- │  Video Dropper        │  │   HTTP(S) POST            ┌───────────────────┐     ┌──────────────────┐
- └───────────────────────┘  ├─────────────────────────▶ │  TV: Video Drop   │────▶│ SmartTube, ZDF,  │
+ │  VideoDropper         │  │   HTTP(S) POST            ┌───────────────────┐     ┌──────────────────┐
+ └───────────────────────┘  ├─────────────────────────▶ │  TV: VideoDrop    │────▶│ SmartTube, ZDF,  │
  ┌───────────────────────┐  │   on your local network   │  picks the app by │     │ ARD, arte,       │
  │ Firefox / LibreWolf   │──┘                           │  the link         │     │ Disney+, …       │
  │ Chrome / Chromium     │                              └───────────────────┘     └──────────────────┘
@@ -15,22 +15,22 @@ Send a video link from your phone or browser to your Android TV, and it opens in
 
 Everything stays on your own network. There is no cloud service and no account.
 
-Video Drop is the enhanced successor of [S-Tube Drop](https://github.com/rbomze/stubedrop), which only opened YouTube links in SmartTube. It keeps that idea and extends it to any streaming app on the TV; the old repository stays as it was.
+VideoDrop is the enhanced successor of [S-Tube Drop](https://github.com/rbomze/stubedrop), which only opened YouTube links in SmartTube. It keeps that idea and extends it to any streaming app on the TV; the old repository stays as it was.
 
 ## What's in this repository
 
 | Folder | What it is | Version |
 |---|---|---|
-| [`android_drop/`](android_drop) | **Video Drop**: runs on the TV, receives links and opens each one in the matching app (`com.rbomze.videodrop`) | 0.1 |
-| [`android_dropper/`](android_dropper) | **Video Dropper**: Android phone app; share a link to it and it goes to the TV (`com.rbomze.videodropper`) | 0.1 |
-| [`firefox_extension/`](firefox_extension) | **Video Dropper** for Firefox / LibreWolf: a toolbar button that sends the current page | 0.14 |
+| [`android_drop/`](android_drop) | **VideoDrop**: runs on the TV, receives links and opens each one in the matching app (`com.rbomze.videodrop`) | 0.1 |
+| [`android_dropper/`](android_dropper) | **VideoDropper**: Android phone app; share a link to it and it goes to the TV (`com.rbomze.videodropper`) | 0.1 |
+| [`firefox_extension/`](firefox_extension) | **VideoDropper** for Firefox / LibreWolf: a toolbar button that sends the current page | 0.14 |
 | [`chrome_extension/`](chrome_extension) | The same for Chrome, Chromium, Brave and Edge (Manifest V3) | 0.14 |
 
-You need Video Drop on the TV plus at least one dropper. Any other client works too (see [Protocol](#protocol)), for example the [HTTP Shortcuts](https://http-shortcuts.rmy.ch/) app or `curl`.
+You need VideoDrop on the TV plus at least one dropper. Any other client works too (see [Protocol](#protocol)), for example the [HTTP Shortcuts](https://http-shortcuts.rmy.ch/) app or `curl`.
 
 ## Features
 
-- **Any app, one list.** The apps Video Drop can open are defined in a JSON file, [`services.json`](#services): a name, the app's package ids, and the link patterns it handles. A link is matched against the services in order and handed to the first match.
+- **Any app, one list.** The apps VideoDrop can open are defined in a JSON file, [`services.json`](#services): a name, the app's package ids, and the link patterns it handles. A link is matched against the services in order and handed to the first match.
 - **Auto-detects the installed app.** A service may list several package ids (for example the F-Droid and Play Store builds of SmartTube). The first one installed on the TV is used, with no manual setting.
 - **Privacy: tracking parameters are removed.** Before a link is matched or opened, parameters such as `utm_*`, `fbclid`, `si` and `sharesource` are stripped from it (the list is `stripParams` in `services.json`).
 - **Optional rewrite rules per service.** A service can change the link before the app gets it: add an autoplay flag, or turn it into the internal link its app expects. The built-in arte service uses this to start playing right away.
@@ -39,7 +39,7 @@ You need Video Drop on the TV plus at least one dropper. Any other client works 
 - **POST only.** The link is the request body (no URL-escaping) and the password is the `X-Token` header, so neither ever appears in a URL.
 - **HTTP and HTTPS on one port.** The TLS certificate is generated on the TV when the app first runs; its private key never leaves the device.
 - **Brute-force protection:** 3 wrong passwords within 60 seconds silently block that IP address for 4 minutes.
-- **Privacy:** Video Drop keeps the latest drops in memory only, and shows only the domain of each link (`www.zdf.de/...`), never the path or query. Nothing is written to disk, and it is cleared when the app stops.
+- **Privacy:** VideoDrop keeps the latest drops in memory only, and shows only the domain of each link (`www.zdf.de/...`), never the path or query. Nothing is written to disk, and it is cleared when the app stops.
 - **Extensions only act on known sites.** The toolbar button and the right-click entry work on the sites of the built-in services (YouTube, ZDF, ARD, arte, Disney+, Netflix, Prime Video); everywhere else the button is grey. A setting in the extension's preferences, **Enable on all websites**, switches that off. The site list is in `common.js` (`SITES`) and has to be kept in step with `services.json`.
 - **Test link:** sending `testurl` instead of a link checks the connection, password and certificate without opening anything.
 
@@ -73,37 +73,37 @@ See [Building from source](#building-from-source) below. It needs JDK 21, Gradle
 
 ## Setup
 
-### 1. Video Drop on the TV
+### 1. VideoDrop on the TV
 
 1. Install `video_drop.apk` on the TV (see [Installation](#installation)).
-2. Open **Video Drop** on the TV. Set a port and a password, and select **Save & (re)start**.
-3. Allow **Display over other apps** for Video Drop (the app has a button for it). Android needs this to let a background app open other apps.
+2. Open **VideoDrop** on the TV. Set a port and a password, and select **Save & (re)start**.
+3. Allow **Display over other apps** for VideoDrop (the app has a button for it). Android needs this to let a background app open other apps.
 4. Open the **Services** tab: each service shows whether its app is installed or not found.
 5. Give the TV a fixed IP address in your router, or the droppers stop working when it changes.
 
 The **Config** tab shows the TV's address, the certificate fingerprint and the latest drops.
 
-### 2a. Phone: Video Dropper
+### 2a. Phone: VideoDropper
 
 1. Install `video_dropper.apk` on the phone.
 2. Open it and enter the TV's **IP address**, **port** and **password**. Leave **HTTPS** on.
 3. Tap **Trust certificate…**, compare the fingerprint with the one shown on the TV, and confirm. This is needed once for each address.
 4. Tap **Test connection**; it should say *Connected*.
-5. In any app (Disney+, ZDF, ARD, a browser, …) tap **Share** and choose **Video Dropper**. The video opens on the TV.
+5. In any app (Disney+, ZDF, ARD, a browser, …) tap **Share** and choose **VideoDropper**. The video opens on the TV.
 
 ### 2b. Browser: Firefox / LibreWolf extension
 
 1. Install the extension (see [Installation](#installation)).
 2. Open its **Preferences** (in `about:addons`) and enter the TV's IP address, port and password. HTTPS is on by default.
 3. Click **Trust certificate…**, accept the browser's certificate warning once, come back and click **Test connection**.
-4. Open a video page and click the toolbar button, or right-click a link and choose **Send to TV**. This works on the sites Video Drop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
+4. Open a video page and click the toolbar button, or right-click a link and choose **Send to TV**. This works on the sites VideoDrop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
 
 ### 2c. Browser: Chrome / Chromium / Brave / Edge extension
 
 1. Load the `chrome_extension` folder (see [Installation](#installation)) and pin the droplet from the puzzle-piece **Extensions** menu so the button is always visible.
 2. Open the extension's **Preferences** (right-click the button → *Options*) and enter the TV's IP address, port and password. HTTPS is on by default.
 3. Click **Trust certificate…**. The browser shows a *Your connection is not private* page: click **Advanced**, then **Proceed to … (unsafe)**. Come back and click **Test connection**.
-4. Open a video page and click the toolbar button. This works on the sites Video Drop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
+4. Open a video page and click the toolbar button. This works on the sites VideoDrop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
 
 Chrome remembers your *Proceed* decision only for a limited time. If sending later fails with a certificate message, repeat step 3.
 
@@ -113,7 +113,7 @@ Use HTTP Shortcuts, a script, or `curl`: see the protocol below.
 
 ## Services
 
-`services.json` lists the apps Video Drop knows. It is bundled in the app: [`android_drop/app/src/main/assets/services.json`](android_drop/app/src/main/assets/services.json). It covers SmartTube, ZDF Mediathek, ARD Mediathek, arte, Disney+, Prime Video and Netflix. There is no way to change it on the TV; to add or fix a service, send a pull request that edits this file (see below), and install the new build of Video Drop.
+`services.json` lists the apps VideoDrop knows. It is bundled in the app: [`android_drop/app/src/main/assets/services.json`](android_drop/app/src/main/assets/services.json). It covers SmartTube, ZDF Mediathek, ARD Mediathek, arte, Disney+, Prime Video and Netflix. There is no way to change it on the TV; to add or fix a service, send a pull request that edits this file (see below), and install the new build of VideoDrop.
 
 ```json
 {
@@ -160,12 +160,12 @@ Notes:
   ```
 
   If this prints an activity, the app accepts that kind of link. *No activity found* means it doesn't (or needs a rewrite).
-- **An app can be installed but not ready.** An app archived by Google Play is only a small stub with no link handling. Video Drop then answers *cannot open this link*; open the app once from the launcher to restore it.
-- **What has been checked.** On a Sony Bravia TV, Android resolves links of the shapes below to the matching app: ZDF (`zdf.de/play/…`, `/video/…`, `/shows/…`), ARD (`ardmediathek.de/video/…`), arte (`arte.tv/<lang>/videos/…`), Disney+ (`disneyplus.com/browse/entity-…`) and Prime Video (`watch.amazon.<tld>/detail?gti=…`, `app.primevideo.com/…`). Whether the app then plays that exact title is up to the app. Tried on the same TV: ZDF, ARD, arte, Netflix and Prime Video start playing; Disney+ only opens the title's page (no autoplay). Disney+ has `/play/<id>` links, but they need a media id that Disney+ share links (`/browse/entity-…`) don't contain: with the entity id the app answers *The requested media is not available (Error Code 41)*, and query parameters like `?autoplay=true` or `?action=play` change nothing. Disney+ ignores a link that is sent while it is open on its home screen; restarting the app for every link fixes that, but shows its splash screen each time, so Video Drop does not do it. Open a link when Disney+ is closed or on another page. Netflix only reads a link when the launch intent carries the extra `source=30` (without it, it opens its home page), and it plays `/watch/<id>` links, so its entry has an `extras` setting and a rule that turns `/title/<id>` into `/watch/<id>`. A profile has to be chosen in Netflix first: after a cold start it asks which profile to use and drops the link. Prime Video: a share link (`app.primevideo.com/detail?gti=…`) only opens the title page, but the same `gti` on `/watch` plays, so its entry has a rule that turns `/detail?gti=…` into `/watch?gti=…` and drops the other parameters. Prime Video asks which profile to use on every start; the title opens or plays once one is chosen, and the film begins with Prime's own ads. `?autoplay=1` and `?autoPlay=1` on the detail link did nothing. Ordinary Prime Video web links (`www.amazon.de/dp/…`) are not accepted by the TV app, so they are not in the built-in list.
+- **An app can be installed but not ready.** An app archived by Google Play is only a small stub with no link handling. VideoDrop then answers *cannot open this link*; open the app once from the launcher to restore it.
+- **What has been checked.** On a Sony Bravia TV, Android resolves links of the shapes below to the matching app: ZDF (`zdf.de/play/…`, `/video/…`, `/shows/…`), ARD (`ardmediathek.de/video/…`), arte (`arte.tv/<lang>/videos/…`), Disney+ (`disneyplus.com/browse/entity-…`) and Prime Video (`watch.amazon.<tld>/detail?gti=…`, `app.primevideo.com/…`). Whether the app then plays that exact title is up to the app. Tried on the same TV: ZDF, ARD, arte, Netflix and Prime Video start playing; Disney+ only opens the title's page (no autoplay). Disney+ has `/play/<id>` links, but they need a media id that Disney+ share links (`/browse/entity-…`) don't contain: with the entity id the app answers *The requested media is not available (Error Code 41)*, and query parameters like `?autoplay=true` or `?action=play` change nothing. Disney+ ignores a link that is sent while it is open on its home screen; restarting the app for every link fixes that, but shows its splash screen each time, so VideoDrop does not do it. Open a link when Disney+ is closed or on another page. Netflix only reads a link when the launch intent carries the extra `source=30` (without it, it opens its home page), and it plays `/watch/<id>` links, so its entry has an `extras` setting and a rule that turns `/title/<id>` into `/watch/<id>`. A profile has to be chosen in Netflix first: after a cold start it asks which profile to use and drops the link. Prime Video: a share link (`app.primevideo.com/detail?gti=…`) only opens the title page, but the same `gti` on `/watch` plays, so its entry has a rule that turns `/detail?gti=…` into `/watch?gti=…` and drops the other parameters. Prime Video asks which profile to use on every start; the title opens or plays once one is chosen, and the film begins with Prime's own ads. `?autoplay=1` and `?autoPlay=1` on the detail link did nothing. Ordinary Prime Video web links (`www.amazon.de/dp/…`) are not accepted by the TV app, so they are not in the built-in list.
 
 ## Protocol
 
-Video Drop answers on one port, for both `http://` and `https://`. The only request that opens something is a `POST`: the link is the body, the password is the `X-Token` header.
+VideoDrop answers on one port, for both `http://` and `https://`. The only request that opens something is a `POST`: the link is the body, the password is the `X-Token` header.
 
 ```sh
 curl -k -X POST https://TV-IP:8765/ \
@@ -197,8 +197,8 @@ A `GET` never opens anything: it returns a short static page, so that a browser 
 
 - The password is a shared secret, not user accounts. Change `changeme`.
 - Use HTTPS if anyone else is on your network. The certificate is self-signed, so trust is established by comparing its SHA-256 fingerprint once: the Android app pins it, and the extensions rely on the browser's certificate exception.
-- Video Drop only opens links that match a pattern in `services.json`, and only in the apps listed there. It never opens arbitrary addresses or files.
-- If you reinstall Video Drop after clearing its data, it makes a new certificate. The droppers will warn that the certificate changed; trust it again.
+- VideoDrop only opens links that match a pattern in `services.json`, and only in the apps listed there. It never opens arbitrary addresses or files.
+- If you reinstall VideoDrop after clearing its data, it makes a new certificate. The droppers will warn that the certificate changed; trust it again.
 - Do not expose the port to the internet.
 
 ## Building from source
@@ -267,8 +267,8 @@ The Chrome Web Store needs a developer account (one-time fee) and a review. The 
 
 | Symptom | Likely cause |
 |---|---|
-| Dropper or extension says *not reachable* | The TV is off, Video Drop isn't running (open it once after an update), the IP or port is wrong, or the phone is on a different network |
-| *The TV rejected the password* | The password differs from the one in Video Drop. After 3 attempts that IP is blocked for 4 minutes |
+| Dropper or extension says *not reachable* | The TV is off, VideoDrop isn't running (open it once after an update), the IP or port is wrong, or the phone is on a different network |
+| *The TV rejected the password* | The password differs from the one in VideoDrop. After 3 attempts that IP is blocked for 4 minutes |
 | *Certificate not trusted yet* / *changed* | Tap **Trust certificate…** again. This is needed once per address, and again if the TV's certificate was regenerated |
 | *The TV has no app for this link* | No service in `services.json` matches the link. Add one by pull request (see [Services](#services)) |
 | *… is not installed on the TV* | None of the service's package ids is installed. Install the app, or add its package id to the service |

@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_launcher);
         head.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        TextView title = text("Video Dropper", 24, true);
+        TextView title = text("VideoDropper", 24, true);
         title.setPadding(dp(14), 0, 0, 0);
         head.addView(title);
         l.addView(head);
@@ -56,15 +56,15 @@ public class MainActivity extends Activity {
         wl.topMargin = dp(14);
         l.addView(warn, wl);
 
-        l.addView(text("Share a link from any app and pick “Video Dropper”: it opens on your TV in the matching app.", 14, false));
+        l.addView(text("Share a link from any app and pick “VideoDropper”: it opens on your TV in the matching app.", 14, false));
 
         l.addView(heading("Target"));
         ip = field(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, cfg.ip, "e.g. 192.168.1.50");
         port = field(InputType.TYPE_CLASS_NUMBER, String.valueOf(cfg.port), "8765");
         token = field(InputType.TYPE_CLASS_TEXT, cfg.token, "changeme");
-        addField(l, "TV IP address", "Shown in Video Drop on the TV. Give the TV a fixed IP in your router.", ip);
-        addField(l, "Port", "Shown in Video Drop on the TV (default 8765).", port);
-        addField(l, "Password", "Must match the password in Video Drop on the TV.", token);
+        addField(l, "TV IP address", "Shown in VideoDrop on the TV. Give the TV a fixed IP in your router.", ip);
+        addField(l, "Port", "Shown in VideoDrop on the TV (default 8765).", port);
+        addField(l, "Password", "Must match the password in VideoDrop on the TV.", token);
 
         https = new CheckBox(this);
         https.setText("Use HTTPS (recommended)");
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
         l.addView(certStatus);
         trust = button("Trust certificate…");
         l.addView(trust);
-        l.addView(text("Tap the button, compare the fingerprint with the one in Video Drop on the TV and confirm. Needed once.", 12, false));
+        l.addView(text("Tap the button, compare the fingerprint with the one in VideoDrop on the TV and confirm. Needed once.", 12, false));
 
         Button test = button("Test connection");
         l.addView(test);
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
             final String f = fp, e = err;
             ui.post(() -> {
                 if (f == null) {
-                    result.setText("✗ No secure connection to " + host + ":" + pt + ". Is the TV on and Video Drop running? " + (e == null ? "" : "(" + e + ")"));
+                    result.setText("✗ No secure connection to " + host + ":" + pt + ". Is the TV on and VideoDrop running? " + (e == null ? "" : "(" + e + ")"));
                     result.setTextColor(0xFFFF8A92);
                     return;
                 }
@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(this)
                     .setTitle("Trust this certificate?")
                     .setMessage(host + ":" + pt + "\n\nSHA-256 fingerprint:\n" + f
-                        + "\n\nOnly continue if it matches the fingerprint shown in Video Drop on your TV.")
+                        + "\n\nOnly continue if it matches the fingerprint shown in VideoDrop on your TV.")
                     .setPositiveButton("Trust", (d, w) -> {
                         p.edit().putString("pinKey", host + ":" + pt).putString("pinFp", f).apply();
                         cfg = Store.load(this);

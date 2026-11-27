@@ -13,9 +13,9 @@ import java.util.*;
 public class ServerService extends Service {
     static final String TEST_URL = "testurl";
     static final String TEST_PAGE = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-        + "<title>Video Drop</title><style>body{font:18px system-ui,sans-serif;background:#161a2e;color:#e8eaf5;display:flex;min-height:100vh;margin:0;align-items:center;justify-content:center;text-align:center}"
+        + "<title>VideoDrop</title><style>body{font:18px system-ui,sans-serif;background:#161a2e;color:#e8eaf5;display:flex;min-height:100vh;margin:0;align-items:center;justify-content:center;text-align:center}"
         + "div{max-width:30em;padding:1.5em}h1{color:#6be08a;margin:0 0 .4em}p{margin:.4em 0;color:#9aa0c0}</style></head><body><div>"
-        + "<h1>\u2713 Video Drop is reachable</h1><p>This browser now trusts the connection to your TV.</p>"
+        + "<h1>\u2713 VideoDrop is reachable</h1><p>This browser now trusts the connection to your TV.</p>"
         + "<p>You can close this tab now.</p></div></body></html>";
 
     // rate limiting: 3 failures within 60 s -> silently ignore that IP for 240 s
@@ -49,9 +49,9 @@ public class ServerService extends Service {
         String ch = "videodrop";
         if (Build.VERSION.SDK_INT >= 26)
             getSystemService(NotificationManager.class).createNotificationChannel(
-                new NotificationChannel(ch, "Video Drop", NotificationManager.IMPORTANCE_LOW));
+                new NotificationChannel(ch, "VideoDrop", NotificationManager.IMPORTANCE_LOW));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ch) : new Notification.Builder(this);
-        return b.setContentTitle("Video Drop is running").setContentText("Listening on port " + port)
+        return b.setContentTitle("VideoDrop is running").setContentText("Listening on port " + port)
             .setSmallIcon(R.drawable.ic_stat).setOngoing(true).build();
     }
 
@@ -153,7 +153,7 @@ public class ServerService extends Service {
                     code = 403; body = "bad password";
                     boolean blocked = recordFailure(ip);
                     DropLog.add(ip + "  ✗ wrong password" + (blocked ? " – blocked for 4 min" : ""));
-                    toast("Video Drop: rejected request from " + ip);
+                    toast("VideoDrop: rejected request from " + ip);
                 } else if (TEST_URL.equals(url)) {
                     // connection/password/certificate check: never opens anything
                     code = 200; body = "ok";
@@ -185,7 +185,7 @@ public class ServerService extends Service {
         List<String> installed = ServiceConfig.installed(pm, svc);
         if (installed.isEmpty()) {
             DropLog.add(svc.name, ip + "  ✗ " + svc.name + " is not installed");
-            toast("Video Drop: " + svc.name + " is not installed");
+            toast("VideoDrop: " + svc.name + " is not installed");
             return new String[]{"503", "not installed: " + svc.name};
         }
         // the first installed app that actually handles this link (an app can be installed but not ready, e.g. archived)
@@ -196,7 +196,7 @@ public class ServerService extends Service {
             try {
                 startActivity(in);
                 DropLog.add(svc.name, ip + "  ▶ " + VideoService.redact(url));
-                toast("Video Drop: opening in " + svc.name);
+                toast("VideoDrop: opening in " + svc.name);
                 return new String[]{"200", "ok " + svc.name};
             } catch (Exception e) {
                 DropLog.add(svc.name, ip + "  ✗ could not launch " + pkg);
@@ -204,7 +204,7 @@ public class ServerService extends Service {
             }
         }
         DropLog.add(svc.name, ip + "  ✗ " + svc.name + " cannot open this link");
-        toast("Video Drop: " + svc.name + " cannot open this link");
+        toast("VideoDrop: " + svc.name + " cannot open this link");
         return new String[]{"422", "cannot open this link: " + svc.name};
     }
 

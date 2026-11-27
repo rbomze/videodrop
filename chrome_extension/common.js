@@ -13,7 +13,7 @@ function isLinkUrl(str) {
   try { return /^https?:$/.test(new URL(str).protocol); } catch { return false; }
 }
 
-// The sites the Video Drop app on the TV knows out of the box (its built-in services.json).
+// The sites the VideoDrop app on the TV knows out of the box (its built-in services.json).
 // Keep this list in step with that file.
 const SITES = ["youtube.com", "youtu.be", "zdf.de", "ardmediathek.de", "arte.tv", "disneyplus.com", "netflix.com",
                "app.primevideo.com", "watch.amazon.com", "watch.amazon.de", "watch.amazon.co.uk", "watch.amazon.co.jp"];
@@ -63,13 +63,13 @@ async function sendDrop(cfg, link) {
     const r = await dropRequest(cfg, link);
     const body = (await r.text()).trim();
     if (r.ok) return { ok: true, kind: "ok", msg: body.startsWith("ok ") ? `Sent to ${body.slice(3)} ▶` : "Sent to TV ▶" };
-    if (r.status === 403) return { ok: false, kind: "auth", msg: "The TV rejected the password. Make sure it matches the one in Video Drop. Repeated failures get this computer blocked for 4 minutes." };
+    if (r.status === 403) return { ok: false, kind: "auth", msg: "The TV rejected the password. Make sure it matches the one in VideoDrop. Repeated failures get this computer blocked for 4 minutes." };
     if (r.status === 404) return { ok: false, kind: "other", msg: "The TV has no app for this link." };
     if (r.status === 503) return { ok: false, kind: "other", msg: body.startsWith("not installed: ") ? `${body.slice(15)} is not installed on the TV.` : "The app for this link is not installed on the TV." };
     if (r.status === 422) return { ok: false, kind: "other", msg: body.startsWith("cannot open this link: ") ? `${body.slice(23)} on the TV cannot open this link.` : "The app on the TV cannot open this link." };
     return { ok: false, kind: "other", msg: `The TV answered with HTTP ${r.status}.` };
   } catch (e) {
-    return { ok: false, kind: "unreachable", msg: `TV not reachable at ${cfg.ip}:${cfg.port}. Is it on, and is Video Drop running?` + (cfg.https ? " If you reinstalled it, its certificate changed: trust it again in Preferences." : "") };
+    return { ok: false, kind: "unreachable", msg: `TV not reachable at ${cfg.ip}:${cfg.port}. Is it on, and is VideoDrop running?` + (cfg.https ? " If you reinstalled it, its certificate changed: trust it again in Preferences." : "") };
   }
 }
 
@@ -87,7 +87,7 @@ async function testConnection(cfg) {
     if (r.status === 403) return { ok: false, msg: "✗ The TV rejected the password." };
     return { ok: false, msg: `The TV answered HTTP ${r.status}: ${body}` };
   } catch (e) {
-    if (cfg.https) return { ok: false, msg: `✗ No secure connection to ${cfg.ip}:${cfg.port}. If you haven't yet, click “Trust certificate” and proceed past the warning page (Advanced → Proceed); otherwise check that the TV is on and Video Drop is running.` };
+    if (cfg.https) return { ok: false, msg: `✗ No secure connection to ${cfg.ip}:${cfg.port}. If you haven't yet, click “Trust certificate” and proceed past the warning page (Advanced → Proceed); otherwise check that the TV is on and VideoDrop is running.` };
     return { ok: false, msg: `✗ No answer from ${cfg.ip}:${cfg.port} (${e.name}: ${e.message}).` };
   }
 }

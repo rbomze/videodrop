@@ -8,7 +8,7 @@ import java.security.cert.*;
 import javax.net.ssl.*;
 
 /**
- * Talks to the Video Drop receiver. Plain Java (no Android classes) so it can be tested on a PC.
+ * Talks to the VideoDrop receiver. Plain Java (no Android classes) so it can be tested on a PC.
  *
  * HTTPS uses the receiver's self-signed certificate, trusted by pinning: the user confirms the
  * certificate's SHA-256 fingerprint once per ip:port, after which only exactly that certificate
@@ -132,7 +132,7 @@ public class DropClient {
                 String app = body.startsWith("ok ") ? body.substring(3).trim() : "";
                 return new Result(Kind.OK, app.isEmpty() ? "Sent to TV ▶" : "Sent to " + app + " ▶");
             }
-            if (code == 403) return new Result(Kind.AUTH, "The TV rejected the password. Check it matches the one shown in Video Drop on the TV. Repeated failures get this phone blocked for 4 minutes.");
+            if (code == 403) return new Result(Kind.AUTH, "The TV rejected the password. Check it matches the one shown in VideoDrop on the TV. Repeated failures get this phone blocked for 4 minutes.");
             if (code == 404) return new Result(Kind.BAD_LINK, "The TV has no app for this link.");
             if (code == 503) return new Result(Kind.BAD_LINK, body.startsWith("not installed: ") ? body.substring(15) + " is not installed on the TV." : "The app for this link is not installed on the TV.");
             if (code == 422) return new Result(Kind.BAD_LINK, body.startsWith("cannot open this link: ") ? body.substring(23) + " on the TV cannot open this link." : "The app on the TV cannot open this link.");
@@ -140,10 +140,10 @@ public class DropClient {
         } catch (SSLException e) {
             for (Throwable t = e; t != null; t = t.getCause())
                 if (t instanceof PinMismatch)
-                    return new Result(Kind.CERT_CHANGED, "The TV's certificate changed (Video Drop reinstalled?). Trust it again.");
+                    return new Result(Kind.CERT_CHANGED, "The TV's certificate changed (VideoDrop reinstalled?). Trust it again.");
             return new Result(Kind.UNREACHABLE, "Secure connection to " + trustKey(c) + " failed: " + e.getMessage());
         } catch (Exception e) {
-            return new Result(Kind.UNREACHABLE, "TV not reachable at " + trustKey(c) + ". Is it on, and is Video Drop running?");
+            return new Result(Kind.UNREACHABLE, "TV not reachable at " + trustKey(c) + ". Is it on, and is VideoDrop running?");
         }
     }
 

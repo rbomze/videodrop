@@ -7,7 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
-/** Target of Share → Video Dropper: sends the shared link straight to the TV. */
+/** Target of Share → VideoDropper: sends the shared link straight to the TV. */
 public class ShareActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -15,7 +15,7 @@ public class ShareActivity extends Activity {
         String text = in.getStringExtra(Intent.EXTRA_TEXT);
         String link = LinkExtractor.extract(text);
         if (link == null) {
-            Toast.makeText(this, "Video Dropper: no link found in the shared text.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "VideoDropper: no link found in the shared text.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }

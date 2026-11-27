@@ -21,7 +21,7 @@ browser.storage.onChanged.addListener((ch) => { if (ch.allSites) { refreshIcons(
 browser.runtime.onInstalled.addListener(async () => {
   browser.contextMenus.create({
     id: "drop-link",
-    title: "Send to TV (Video Dropper)",
+    title: "Send to TV (VideoDropper)",
     contexts: ["link"],
     targetUrlPatterns: menuPatterns(await loadCfg()),
   });
@@ -29,7 +29,7 @@ browser.runtime.onInstalled.addListener(async () => {
 
 // Feedback for the right-click menu, which has no popup: a short badge on the
 // toolbar button, with the message as its tooltip.
-const DEFAULT_TITLE = "Send this page to the TV (Video Dropper)";
+const DEFAULT_TITLE = "Send this page to the TV (VideoDropper)";
 let badgeTimer;
 function flash(text, color, msg) {
   browser.action.setBadgeText({ text });
