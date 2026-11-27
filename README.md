@@ -23,7 +23,7 @@ VideoDrop is the enhanced successor of [S-Tube Drop](https://github.com/rbomze/s
 |---|---|---|
 | [`android_drop/`](android_drop) | **VideoDrop**: runs on the TV, receives links and opens each one in the matching app (`com.rbomze.videodrop`) | 0.1 |
 | [`android_dropper/`](android_dropper) | **VideoDropper**: Android phone app; share a link to it and it goes to the TV (`com.rbomze.videodropper`) | 0.1 |
-| [`firefox_extension/`](firefox_extension) | **VideoDropper** for Firefox / LibreWolf: a toolbar button that sends the current page | 0.14 |
+| [`firefox_extension/`](firefox_extension) | **VideoDropper** for Firefox / LibreWolf: a toolbar button that sends the current page | 0.15 |
 | [`chrome_extension/`](chrome_extension) | The same for Chrome, Chromium, Brave and Edge (Manifest V3) | 0.14 |
 
 You need VideoDrop on the TV plus at least one dropper. Any other client works too (see [Protocol](#protocol)), for example the [HTTP Shortcuts](https://http-shortcuts.rmy.ch/) app or `curl`.
@@ -96,7 +96,7 @@ The QR code contains the password, so show it only to people you trust. It is a 
 
 ### 2b. Browser: Firefox / LibreWolf extension
 
-1. Install the extension (see [Installation](#installation)).
+1. Install the extension (see [Installation](#installation)). It needs Firefox 140 or newer (142 on Android); LibreWolf follows Firefox.
 2. Open its **Preferences** (in `about:addons`) and enter the TV's IP address, port and password. HTTPS is on by default.
 3. Click **Trust certificate…**, accept the browser's certificate warning once, come back and click **Test connection**.
 4. Open a video page and click the toolbar button, or right-click a link and choose **Send to TV**. This works on the sites VideoDrop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
