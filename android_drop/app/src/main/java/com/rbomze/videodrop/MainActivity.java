@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
     private EditText port, token;
     private TextView status, addrView, nameView, certView, logView;
     private ImageView qrView;
+    private Button permBtn;
+    private TextView permHint;
     private static String cachedIp, cachedName; // reverse-DNS name of this TV, looked up once per address
     // service tab
     private TextView svcStatus;
@@ -142,7 +144,13 @@ public class MainActivity extends Activity {
         Button start = button("Save & (re)start"), stop = button("Stop");
         LinearLayout row = new LinearLayout(this);
         row.addView(start); row.addView(stop);
+        permBtn = button("");
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
+        plp.leftMargin = dp(16);
+        row.addView(permBtn, plp);
         body.addView(row);
+        permHint = text("Android needs this to let VideoDrop open other apps while it runs in the background. Needed once.", 12, false);
+        body.addView(permHint);
 
         body.addView(heading("This TV"));
         LinearLayout tv = new LinearLayout(this);
@@ -196,11 +204,6 @@ public class MainActivity extends Activity {
         logView.setTypeface(Typeface.MONOSPACE);
         body.addView(logView);
 
-        body.addView(heading("Launch permission"));
-        body.addView(text("Android only lets background apps open other apps if “Display over other apps” is allowed for VideoDrop. Required once.", 14, false));
-        Button overlay = button("Open permission settings");
-        body.addView(overlay);
-
         start.setOnClickListener(v -> saveAndRestart());
         // Enter (Done) on the on-screen keyboard applies a new port or password right away
         TextView.OnEditorActionListener applyOnEnter = (v, actionId, ev) -> {
@@ -218,10 +221,11 @@ public class MainActivity extends Activity {
             stopService(new Intent(this, ServerService.class));
             reload();
         });
-        overlay.setOnClickListener(v -> {
+        permBtn.setOnClickListener(v -> {
             try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
-            catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); }
+            catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); status.setTextColor(WARN); }
         });
+        updatePermButton();
 
         boolean on = p.getBoolean("enabled", true);
         status.setText(on ? "● Running" : "○ Stopped");
@@ -319,6 +323,29 @@ public class MainActivity extends Activity {
         startForegroundService(new Intent(this, ServerService.class));
         reload();
         if (changed) Toast.makeText(this, "Saved. VideoDrop restarted on port " + pn + ".", Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * The button for the one permission VideoDrop needs ("Display over other apps", so that it may open other
+     * apps from the background): a normal button, orange with a black cross until it is granted,
+     * then plain grey with a green tick.
+     */
+    private void updatePermButton() {
+        boolean granted = Settings.canDrawOverlays(this);
+        permHint.setVisibility(granted ? View.GONE : View.VISIBLE);
+        if (granted) {
+            SpannableString t = new SpannableString("✔ Permissions");
+            t.setSpan(new ForegroundColorSpan(GOOD), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            permBtn.setText(t);
+            permBtn.setTextColor(0xFFFFFFFF);
+            // nothing else to do: a new button already has the same grey as the other buttons
+        } else {
+            permBtn.setText("✖ Grant background permissions");
+            permBtn.setTextColor(0xFF000000);
+            // the normal button shape, tinted orange (a lighter orange while the D-pad has it selected)
+            permBtn.setBackgroundTintList(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_focused}, {}}, new int[]{0xFFFFC266, 0xFFFF9800}));
+        }
     }
 
     /** The fingerprint on four lines of eight bytes each, so that it takes little width. */

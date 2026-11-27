@@ -21,8 +21,8 @@ VideoDrop is the enhanced successor of [S-Tube Drop](https://github.com/rbomze/s
 
 | Folder | What it is | Version |
 |---|---|---|
-| [`android_drop/`](android_drop) | **VideoDrop**: runs on the TV, receives links and opens each one in the matching app (`com.rbomze.videodrop`) | 0.1 |
-| [`android_dropper/`](android_dropper) | **VideoDropper**: Android phone app; share a link to it and it goes to the TV (`com.rbomze.videodropper`) | 0.1 |
+| [`android_drop/`](android_drop) | **VideoDrop**: runs on the TV, receives links and opens each one in the matching app (`com.rbomze.videodrop`) | 0.2 |
+| [`android_dropper/`](android_dropper) | **VideoDropper**: Android phone app; share a link to it and it goes to the TV (`com.rbomze.videodropper`) | 0.2 |
 | [`firefox_extension/`](firefox_extension) | **VideoDropper** for Firefox / LibreWolf: a toolbar button that sends the current page | 0.15 |
 | [`chrome_extension/`](chrome_extension) | The same for Chrome, Chromium, Brave and Edge (Manifest V3) | 0.14 |
 
@@ -77,7 +77,7 @@ See [Building from source](#building-from-source) below. It needs JDK 21, Gradle
 
 1. Install `video_drop.apk` on the TV (see [Installation](#installation)).
 2. Open **VideoDrop** on the TV. Set a port and a password, and select **Save & (re)start**, or press Enter on the on-screen keyboard after typing one: the new value is then applied and the server restarts by itself.
-3. Allow **Display over other apps** for VideoDrop (the app has a button for it). Android needs this to let a background app open other apps.
+3. Select the orange **Grant background permissions** button next to **Stop** and allow **Display over other apps** for VideoDrop. Android needs this to let a background app open other apps. Once it is granted, the button turns grey with a green tick (**✔ Permissions**).
 4. Open the **Services** tab: each service shows whether its app is installed or not found.
 5. Give the TV a fixed IP address in your router, or the droppers stop working when it changes.
 
