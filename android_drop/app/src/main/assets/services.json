@@ -1,0 +1,104 @@
+{
+  "stripParams": [
+    "utm_*",
+    "fbclid",
+    "gclid",
+    "dclid",
+    "msclkid",
+    "igshid",
+    "si",
+    "sharesource",
+    "feature",
+    "ref",
+    "referrer",
+    "referer"
+  ],
+  "services": [
+    {
+      "name": "SmartTube",
+      "apps": [
+        "app.smarttube.fdroid",
+        "com.teamsmart.videomanager.tv"
+      ],
+      "patterns": [
+        "https?://(www\\.|m\\.|music\\.)?(youtube\\.com|youtu\\.be)/.*"
+      ]
+    },
+    {
+      "name": "ZDF Mediathek",
+      "apps": [
+        "com.zdf.android.mediathek"
+      ],
+      "patterns": [
+        "https?://www\\.zdf\\.de/.*"
+      ]
+    },
+    {
+      "name": "ARD Mediathek",
+      "apps": [
+        "de.swr.avp.ard.tv",
+        "de.swr.avp.ard"
+      ],
+      "patterns": [
+        "https?://www\\.ardmediathek\\.de/.*"
+      ]
+    },
+    {
+      "name": "arte",
+      "apps": [
+        "tv.arte.plus7"
+      ],
+      "patterns": [
+        "https?://www\\.arte\\.tv/.*"
+      ],
+      "rewrite": [
+        {
+          "match": "(https?://www\\.arte\\.tv/[^?#]*)(?:[?#].*)?",
+          "to": "$1?action=play"
+        }
+      ]
+    },
+    {
+      "name": "Disney+",
+      "apps": [
+        "com.disney.disneyplus"
+      ],
+      "patterns": [
+        "https?://(www\\.)?disneyplus\\.com/.*"
+      ]
+    },
+    {
+      "name": "Prime Video",
+      "apps": [
+        "com.amazon.amazonvideo.livingroom"
+      ],
+      "patterns": [
+        "https?://(watch\\.amazon\\.(de|com|co\\.uk|co\\.jp)|app\\.primevideo\\.com)/.*"
+      ],
+      "rewrite": [
+        {
+          "match": "https?://(app\\.primevideo\\.com|watch\\.amazon\\.[a-z.]+)/detail\\?(?:[^#]*&)?gti=([^&#]+).*",
+          "to": "https://$1/watch?gti=$2"
+        }
+      ]
+    },
+    {
+      "name": "Netflix",
+      "apps": [
+        "com.netflix.ninja"
+      ],
+      "patterns": [
+        "https?://www\\.netflix\\.com/.*"
+      ],
+      "extras": {
+        "source": "30"
+      },
+      "rewrite": [
+        {
+          "match": "https?://www\\.netflix\\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?title/(\\d+).*",
+          "to": "https://www.netflix.com/watch/$1"
+        }
+      ]
+    }
+  ]
+}

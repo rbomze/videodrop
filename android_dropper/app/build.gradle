@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+def ks = new Properties()
+file('../keystore.properties').withInputStream { ks.load(it) }
+android {
+    namespace 'com.rbomze.videodropper'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.rbomze.videodropper'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+    signingConfigs {
+        release {
+            storeFile file('../' + ks['storeFile'])
+            storePassword ks['storePassword']
+            keyAlias ks['keyAlias']
+            keyPassword ks['keyPassword']
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+    // output file name: video_drop.apk / video_dropper.apk instead of app-release.apk
+    applicationVariants.all { variant ->
+        variant.outputs.all { outputFileName = 'video_dropper.apk' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

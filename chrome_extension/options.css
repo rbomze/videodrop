@@ -1,0 +1,26 @@
+:root { color-scheme: dark; }
+body { max-width: 520px; margin: 0; padding: 14px 16px 16px; background: #161a2e; color: #e8eaf5; font: 13px system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 10px; }
+header img { width: 36px; height: 36px; }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 13px; margin: 16px 0 4px; color: #ff6b75; text-transform: uppercase; letter-spacing: .05em; }
+.hint, .dim { color: #9aa0c0; }
+.hint { margin: 8px 0 12px; }
+label { display: block; margin-top: 8px; }
+input { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 6px 8px; border: 1px solid #343b6b; border-radius: 6px; background: #1e2342; color: inherit; font: inherit; }
+input.bad { border-color: #ff3b47; }
+button { width: 100%; padding: 9px; border: 0; border-radius: 8px; background: #ff3b47; color: #fff; font: 600 14px system-ui; cursor: pointer; }
+button:disabled { background: #343b6b; color: #9aa0c0; cursor: default; }
+#status { min-height: 1.3em; margin: 8px 0 0; }
+#status.ok { color: #6be08a; } #status.err { color: #ff8a92; }
+code { display: block; padding: 8px; border-radius: 6px; background: #1e2342; word-break: break-all; font-size: 12px; user-select: all; }
+
+#warn { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #4a1c26; border: 1px solid #ff3b47; color: #ffd5d8; }
+button { padding: 8px 14px; margin-top: 14px; border: 0; border-radius: 8px; background: #ff3b47; color: #fff; font: 600 13px system-ui; cursor: pointer; }
+#testResult.ok { color: #6be08a; } #testResult.err { color: #ff8a92; }
+label.check { display: flex; gap: 8px; align-items: baseline; margin-top: 14px; }
+label.check input { display: inline; width: auto; margin: 0; }
+#certStatus { margin: 10px 0 6px; font-weight: 600; }
+#certStatus.ok { color: #6be08a; } #certStatus.err { color: #ffb86b; }
+#trustBox { margin-top: 4px; } #trustBox button { margin-top: 4px; margin-right: 8px; background: #343b6b; }
+code { white-space: pre-wrap; }

@@ -1,0 +1,8 @@
+keystore.properties
+*.jks
+build/
+.gradle/
+local.properties
+*.xpi
+.DS_Store
+*.zip
