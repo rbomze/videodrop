@@ -7,6 +7,9 @@ import java.nio.charset.StandardCharsets;
  * Plain Java (no Android classes), so it can be tested on a PC.
  *
  * Usage: boolean[][] m = QrCode.encode("text"); m[row][column] is true for a dark module.
+ *
+ * The structure follows Project Nayuki's QR Code generator library (MIT licence,
+ * https://www.nayuki.io/page/qr-code-generator-library); this is a separate, much smaller implementation.
  */
 public final class QrCode {
     private QrCode() {}

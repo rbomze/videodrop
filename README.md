@@ -295,4 +295,8 @@ Both Android apps build their screens in code and have no dependencies beyond th
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved by default. Add a `LICENSE` file to allow others to use or modify the code.
+VideoDrop is free software, licensed under the **GNU General Public License, version 3 or (at your option) any later version** (`GPL-3.0-or-later`). The full text is in [`LICENSE`](LICENSE).
+
+Copyright (C) 2026 rbomze
+
+You may use, study, change and share it, including selling copies, as long as everyone who gets a copy, changed or not, also gets the source code and the same rights under the same licence. There is no warranty.
