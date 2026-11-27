@@ -50,7 +50,8 @@ async function verify(showResult) {
 
 async function init() {
   cfg = await loadCfg();
-  $("ip").value = cfg.ip; $("port").value = cfg.port; $("token").value = cfg.token; $("https").checked = cfg.https;
+  $("ip").value = cfg.ip; $("port").value = cfg.port; $("token").value = cfg.token; $("https").checked = cfg.https; $("allSites").checked = cfg.allSites;
+  $("siteList").textContent = SITES.join(", ");
   render();
   const stored = (await browser.storage.local.get({ warning: "" })).warning;
   showWarning(stored || (looksComplete(cfg.ip) && needsTrust(cfg) ? TRUST_WARNING : ""), true);
@@ -70,6 +71,10 @@ async function init() {
     cfg.https = $("https").checked;
     browser.storage.local.set({ https: cfg.https });
     afterEdit();
+  });
+  $("allSites").addEventListener("change", () => {
+    cfg.allSites = $("allSites").checked;
+    browser.storage.local.set({ allSites: cfg.allSites });
   });
   $("trust").addEventListener("click", () => browser.tabs.create({ url: trustUrl(cfg) }));
   $("test").addEventListener("click", () => verify(true));

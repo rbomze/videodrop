@@ -1,20 +1,29 @@
-// Toolbar button: enabled on web pages (http/https); greyed out on browser pages such as
-// about:blank or the new-tab page. If a tab's URL is unknown, stay enabled (fail open).
-function updateIcon(tabId, url) {
-  if (!url || isLinkUrl(url)) browser.action.enable(tabId);
+// Toolbar button: enabled on the listed sites (see SITES in common.js), or on any web page when
+// "Enable on all websites" is on; greyed out elsewhere. If a tab's URL is unknown, stay enabled.
+async function updateIcon(tabId, url) {
+  if (!url || isSendable(await loadCfg(), url)) browser.action.enable(tabId);
   else browser.action.disable(tabId);
 }
+const refreshIcons = () => browser.tabs.query({}).then((tabs) => tabs.forEach((t) => updateIcon(t.id, t.url)));
 
 browser.tabs.onUpdated.addListener((id, change, tab) => updateIcon(id, tab.url));
 browser.tabs.onActivated.addListener(async ({ tabId }) => updateIcon(tabId, (await browser.tabs.get(tabId)).url));
-browser.tabs.query({}).then((tabs) => tabs.forEach((t) => updateIcon(t.id, t.url)));
+refreshIcons();
 
-browser.runtime.onInstalled.addListener(() => {
+// The right-click entry only appears on links to the enabled sites.
+const menuPatterns = (cfg) => (cfg.allSites ? ["http://*/*", "https://*/*"] : SITES.map((s) => `*://*.${s}/*`));
+async function updateMenu() {
+  try { await browser.contextMenus.update("drop-link", { targetUrlPatterns: menuPatterns(await loadCfg()) }); } catch {}
+}
+updateMenu();
+browser.storage.onChanged.addListener((ch) => { if (ch.allSites) { refreshIcons(); updateMenu(); } });
+
+browser.runtime.onInstalled.addListener(async () => {
   browser.contextMenus.create({
     id: "drop-link",
     title: "Send to TV (Video Dropper)",
     contexts: ["link"],
-    targetUrlPatterns: ["http://*/*", "https://*/*"],
+    targetUrlPatterns: menuPatterns(await loadCfg()),
   });
 });
 
@@ -39,8 +48,9 @@ async function showPreferences(warning) {
 }
 
 async function handleSend(url) {
-  if (!isLinkUrl(url)) return flash("!", "#d33", "That isn't a web link.");
-  const r = await sendDrop(await loadCfg(), url);
+  const cfg = await loadCfg();
+  if (!isSendable(cfg, url)) return flash("!", "#d33", isLinkUrl(url) ? "This site isn't enabled. Switch on “Enable on all websites” in the preferences." : "That isn't a web link.");
+  const r = await sendDrop(cfg, url);
   switch (r.kind) {
     case "ok":
       await browser.storage.local.remove("warning");

@@ -1,16 +1,27 @@
 // Shared by background script and popup.
 // https: use TLS (self-signed certificate on the TV). certTrusted: the "ip:port" for which a
 // request over https has succeeded, i.e. the user has accepted the certificate in the browser.
-const DEFAULTS = { ip: "", port: 8765, token: "changeme", https: true, certTrusted: "" };
+const DEFAULTS = { ip: "", port: 8765, token: "changeme", https: true, certTrusted: "", allSites: false };
 
 const loadCfg = () => browser.storage.local.get(DEFAULTS);
 
 const validHost = (h) => /^[A-Za-z0-9.-]+$/.test(h || "");
 const validPort = (p) => Number.isInteger(+p) && +p >= 1 && +p <= 65535;
 
-// Any web page or link can be sent: the TV decides which app (if any) opens it.
+// A web page or link (the TV decides which app, if any, opens it).
 function isLinkUrl(str) {
   try { return /^https?:$/.test(new URL(str).protocol); } catch { return false; }
+}
+
+// The sites the Video Drop app on the TV knows out of the box (its built-in services.json).
+// Keep this list in step with that file.
+const SITES = ["youtube.com", "youtu.be", "zdf.de", "ardmediathek.de", "arte.tv", "disneyplus.com", "netflix.com",
+               "app.primevideo.com", "watch.amazon.com", "watch.amazon.de", "watch.amazon.co.uk", "watch.amazon.co.jp"];
+const isSiteHost = (h) => SITES.some((s) => h === s || h.endsWith("." + s));
+
+// May this page or link be sent? Listed sites always; any web page when "all websites" is switched on.
+function isSendable(cfg, str) {
+  return isLinkUrl(str) && (cfg.allSites || isSiteHost(new URL(str).hostname));
 }
 
 const scheme = (cfg) => (cfg.https ? "https" : "http");

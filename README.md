@@ -40,6 +40,7 @@ You need Video Drop on the TV plus at least one dropper. Any other client works 
 - **HTTP and HTTPS on one port.** The TLS certificate is generated on the TV when the app first runs; its private key never leaves the device.
 - **Brute-force protection:** 3 wrong passwords within 60 seconds silently block that IP address for 4 minutes.
 - **Privacy:** Video Drop keeps the latest drops in memory only, and shows only the domain of each link (`www.zdf.de/...`), never the path or query. Nothing is written to disk, and it is cleared when the app stops.
+- **Extensions only act on known sites.** The toolbar button and the right-click entry work on the sites of the built-in services (YouTube, ZDF, ARD, arte, Disney+, Netflix, Prime Video); everywhere else the button is grey. A setting in the extension's preferences, **Enable on all websites**, switches that off. The site list is in `common.js` (`SITES`) and has to be kept in step with `services.json`.
 - **Test link:** sending `testurl` instead of a link checks the connection, password and certificate without opening anything.
 
 ## Installation
@@ -95,14 +96,14 @@ The **Config** tab shows the TV's address, the certificate fingerprint and the l
 1. Install the extension (see [Installation](#installation)).
 2. Open its **Preferences** (in `about:addons`) and enter the TV's IP address, port and password. HTTPS is on by default.
 3. Click **Trust certificate…**, accept the browser's certificate warning once, come back and click **Test connection**.
-4. Open a video page and click the toolbar button, or right-click a link and choose **Send to TV**.
+4. Open a video page and click the toolbar button, or right-click a link and choose **Send to TV**. This works on the sites Video Drop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
 
 ### 2c. Browser: Chrome / Chromium / Brave / Edge extension
 
 1. Load the `chrome_extension` folder (see [Installation](#installation)) and pin the droplet from the puzzle-piece **Extensions** menu so the button is always visible.
 2. Open the extension's **Preferences** (right-click the button → *Options*) and enter the TV's IP address, port and password. HTTPS is on by default.
 3. Click **Trust certificate…**. The browser shows a *Your connection is not private* page: click **Advanced**, then **Proceed to … (unsafe)**. Come back and click **Test connection**.
-4. Open a video page and click the toolbar button.
+4. Open a video page and click the toolbar button. This works on the sites Video Drop knows; to use it on any other site, switch on **Enable on all websites** in the preferences.
 
 Chrome remembers your *Proceed* decision only for a limited time. If sending later fails with a certificate message, repeat step 3.
 
@@ -273,7 +274,7 @@ The Chrome Web Store needs a developer account (one-time fee) and a review. The 
 | *… is not installed on the TV* | None of the service's package ids is installed. Install the app, or add its package id to the service |
 | *… on the TV cannot open this link* | The app is installed but doesn't handle that kind of link, or it is an archived stub (open it once from the launcher). Test with `cmd package resolve-activity` as shown under [Services](#services) |
 | The TV answers `ok`, but nothing opens | The **Display over other apps** permission is missing |
-| The extension's button is grey | The current tab isn't a web page (for example the new-tab page) |
+| The extension's button is grey | The page isn't on the list of known sites, or isn't a web page (for example the new-tab page). Switch on **Enable on all websites** in the preferences to allow every site |
 | Chrome: no button in the toolbar | Pin it from the puzzle-piece **Extensions** menu |
 | Chrome: *not reachable* although the TV is on | The *Proceed* decision for the certificate expired: open Preferences, click **Trust certificate…** again |
 

@@ -4,9 +4,11 @@ const statusEl = document.getElementById("status");
 const show = (msg, cls = "") => { statusEl.textContent = msg; statusEl.className = cls; };
 
 async function run(url) {
+  const cfg = await loadCfg();
   if (!isLinkUrl(url)) return show("Open a web page first.", "err");
+  if (!isSendable(cfg, url)) return show("This site isn't enabled. Switch on “Enable on all websites” in the preferences.", "err");
   show("Sending…");
-  const r = await sendDrop(await loadCfg(), url);
+  const r = await sendDrop(cfg, url);
   switch (r.kind) {
     case "ok":
       await browser.storage.local.remove("warning");
