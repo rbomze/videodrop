@@ -76,7 +76,7 @@ See [Building from source](#building-from-source) below. It needs JDK 21, Gradle
 ### 1. VideoDrop on the TV
 
 1. Install `video_drop.apk` on the TV (see [Installation](#installation)).
-2. Open **VideoDrop** on the TV. Set a port and a password, and select **Save & (re)start**.
+2. Open **VideoDrop** on the TV. Set a port and a password, and select **Save & (re)start**, or press Enter on the on-screen keyboard after typing one: the new value is then applied and the server restarts by itself.
 3. Allow **Display over other apps** for VideoDrop (the app has a button for it). Android needs this to let a background app open other apps.
 4. Open the **Services** tab: each service shows whether its app is installed or not found.
 5. Give the TV a fixed IP address in your router, or the droppers stop working when it changes.
@@ -86,10 +86,13 @@ The **Config** tab shows the TV's address, the certificate fingerprint and the l
 ### 2a. Phone: VideoDropper
 
 1. Install `video_dropper.apk` on the phone.
-2. Open it and enter the TV's **IP address**, **port** and **password**. Leave **HTTPS** on.
-3. Tap **Trust certificate…**, compare the fingerprint with the one shown on the TV, and confirm. This is needed once for each address.
-4. Tap **Test connection**; it should say *Connected*.
-5. In any app (Disney+, ZDF, ARD, a browser, …) tap **Share** and choose **VideoDropper**. The video opens on the TV.
+2. Set it up, either:
+   - **with the QR code (easiest):** on the TV, open the **Config** tab: the QR code is to the right of the address. Scan it with the phone's camera (or any QR scanner) and open the link. VideoDropper asks **Set up this TV?**; tap **Set up**. This fills in the address (the router's name for the TV if it has one, otherwise the IP), the port and the password, and trusts exactly the TV's certificate (its fingerprint is in the code), so there is nothing to type or compare; or
+   - **by hand:** open VideoDropper, enter the TV's **IP address**, **port** and **password** (leave **HTTPS** on), tap **Trust certificate…**, compare the fingerprint with the one shown on the TV, and confirm. This is needed once for each address.
+3. Tap **Test connection**; it should say *Connected*.
+4. In any app (Disney+, ZDF, ARD, a browser, …) tap **Share** and choose **VideoDropper**. The video opens on the TV.
+
+The QR code contains the password, so show it only to people you trust. It is a link of the form `videodrop://setup?h=<host>&p=<port>&t=<password>&f=<certificate fingerprint>`. The fingerprint comes from the TV's own screen, so VideoDropper accepts only that certificate and refuses any other one. Any app or web page can open such a link, so VideoDropper saves nothing until you confirm. The browser extensions have no QR setup.
 
 ### 2b. Browser: Firefox / LibreWolf extension
 

@@ -3,6 +3,7 @@ package com.rbomze.videodrop;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.*;
@@ -12,7 +13,9 @@ import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.*;
 import java.net.*;
 import java.util.*;
@@ -34,6 +37,7 @@ public class MainActivity extends Activity {
     // home tab
     private EditText port, token;
     private TextView status, addrView, nameView, certView, logView;
+    private ImageView qrView;
     private static String cachedIp, cachedName; // reverse-DNS name of this TV, looked up once per address
     // service tab
     private TextView svcStatus;
@@ -141,16 +145,32 @@ public class MainActivity extends Activity {
         body.addView(row);
 
         body.addView(heading("This TV"));
+        LinearLayout tv = new LinearLayout(this);
+        tv.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
         addrView = text("", 18, true);
         addrView.setTypeface(Typeface.MONOSPACE);
-        body.addView(addrView);
+        info.addView(addrView);
         nameView = text("", 14, false);
         nameView.setTypeface(Typeface.MONOSPACE);
-        body.addView(nameView);
+        info.addView(nameView);
         certView = text("", 12, false);
         certView.setTypeface(Typeface.MONOSPACE);
-        certView.setPadding(0, dp(6), 0, 0);
-        body.addView(certView);
+        certView.setPadding(0, dp(10), 0, 0);
+        info.addView(certView);
+        tv.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout qr = new LinearLayout(this);
+        qr.setOrientation(LinearLayout.VERTICAL);
+        qr.setGravity(Gravity.CENTER_HORIZONTAL);
+        qr.setPadding(dp(16), 0, dp(40), 0);
+        qrView = new ImageView(this);
+        qr.addView(qrView, new LinearLayout.LayoutParams(-2, -2));
+        TextView qrHint = text("Scan to set up VideoDropper.\nContains the password.", 12, false);
+        qrHint.setGravity(Gravity.CENTER_HORIZONTAL);
+        qr.addView(qrHint);
+        tv.addView(qr, new LinearLayout.LayoutParams(-2, -2));
+        body.addView(tv);
 
         body.addView(heading("Settings"));
         body.addView(text("Port", 14, true));
@@ -181,16 +201,18 @@ public class MainActivity extends Activity {
         Button overlay = button("Open permission settings");
         body.addView(overlay);
 
-        start.setOnClickListener(v -> {
-            int pn;
-            try { pn = Integer.parseInt(port.getText().toString().trim()); } catch (Exception e) { pn = 0; }
-            if (pn < 1024 || pn > 65535) { status.setText("Port must be between 1024 and 65535"); status.setTextColor(WARN); return; }
-            String tk = token.getText().toString().trim();
-            if (tk.isEmpty()) { status.setText("Password must not be empty"); status.setTextColor(WARN); return; }
-            p.edit().putInt("port", pn).putString("token", tk).putBoolean("enabled", true).apply();
-            startForegroundService(new Intent(this, ServerService.class));
-            reload();
-        });
+        start.setOnClickListener(v -> saveAndRestart());
+        // Enter (Done) on the on-screen keyboard applies a new port or password right away
+        TextView.OnEditorActionListener applyOnEnter = (v, actionId, ev) -> {
+            boolean enter = actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO
+                || (ev != null && ev.getKeyCode() == KeyEvent.KEYCODE_ENTER && ev.getAction() == KeyEvent.ACTION_DOWN);
+            if (enter) saveAndRestart();
+            return enter;
+        };
+        port.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        token.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        port.setOnEditorActionListener(applyOnEnter);
+        token.setOnEditorActionListener(applyOnEnter);
         stop.setOnClickListener(v -> {
             p.edit().putBoolean("enabled", false).apply();
             stopService(new Intent(this, ServerService.class));
@@ -206,7 +228,8 @@ public class MainActivity extends Activity {
         status.setTextColor(on ? GOOD : DIM);
         addrView.setText(localIp() + ":" + p.getInt("port", 8765));
         showName();
-        certView.setText("Certificate fingerprint (SHA-256):\n" + TlsSupport.fingerprint());
+        certView.setText("Certificate fingerprint (SHA-256):\n" + wrapFingerprint(TlsSupport.fingerprint()));
+        updateQr();
     }
 
     // ---- services tab ----
@@ -284,6 +307,54 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Stores the port and password from the fields, restarts the server and redraws the screen (and the QR code). */
+    private void saveAndRestart() {
+        int pn;
+        try { pn = Integer.parseInt(port.getText().toString().trim()); } catch (Exception e) { pn = 0; }
+        if (pn < 1024 || pn > 65535) { status.setText("Port must be between 1024 and 65535"); status.setTextColor(WARN); return; }
+        String tk = token.getText().toString().trim();
+        if (tk.isEmpty()) { status.setText("Password must not be empty"); status.setTextColor(WARN); return; }
+        boolean changed = pn != p.getInt("port", 8765) || !tk.equals(p.getString("token", "changeme")) || !p.getBoolean("enabled", true);
+        p.edit().putInt("port", pn).putString("token", tk).putBoolean("enabled", true).apply();
+        startForegroundService(new Intent(this, ServerService.class));
+        reload();
+        if (changed) Toast.makeText(this, "Saved. VideoDrop restarted on port " + pn + ".", Toast.LENGTH_SHORT).show();
+    }
+
+    /** The fingerprint on four lines of eight bytes each, so that it takes little width. */
+    private static String wrapFingerprint(String fp) {
+        String[] b = fp.split(":");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < b.length; i++) sb.append(b[i]).append(i == b.length - 1 ? "" : (i % 8 == 7 ? "\n" : ":"));
+        return sb.toString();
+    }
+
+    /**
+     * The QR code next to the address: a videodrop://setup link with the name (or IP), port, password and
+     * certificate fingerprint, which any camera app can open on the phone.
+     */
+    private void updateQr() {
+        if (qrView == null) return;
+        final String ip = localIp();
+        if (ip.startsWith("<")) { qrView.setImageDrawable(null); return; }
+        String host = ip.equals(cachedIp) && cachedName != null ? cachedName : ip;
+        boolean[][] m;
+        try {
+            m = QrCode.encode("videodrop://setup?h=" + URLEncoder.encode(host, "UTF-8") + "&p=" + p.getInt("port", 8765)
+                + "&t=" + URLEncoder.encode(p.getString("token", "changeme"), "UTF-8") + "&f=" + TlsSupport.fingerprint().replace(":", ""));
+        } catch (Exception e) { qrView.setImageDrawable(null); return; } // e.g. a password too long for a QR code
+        int quiet = 3, n = m.length + 2 * quiet;
+        int scale = Math.max(4, dp(100) / n); // about 100dp wide: small, but still easy to scan from a metre or two
+        int[] px = new int[n * scale * n * scale];
+        for (int y = 0; y < n * scale; y++)
+            for (int x = 0; x < n * scale; x++) {
+                int mx = x / scale - quiet, my = y / scale - quiet;
+                boolean dark = mx >= 0 && my >= 0 && mx < m.length && my < m.length && m[my][mx];
+                px[y * n * scale + x] = dark ? 0xFF000000 : 0xFFFFFFFF;
+            }
+        qrView.setImageBitmap(Bitmap.createBitmap(px, n * scale, n * scale, Bitmap.Config.ARGB_8888));
+    }
+
     /** The name your router's DNS has for this TV (e.g. "sonytv.lan"), shown under the address if there is one. */
     private void showName() {
         final String ip = localIp();
@@ -301,7 +372,7 @@ public class MainActivity extends Activity {
     }
 
     private void setName(String name) {
-        if (nameView != null && current == 0) nameView.setText(name == null ? "" : "also: " + name + ":" + p.getInt("port", 8765));
+        if (nameView != null && current == 0) { nameView.setText(name == null ? "" : "also: " + name + ":" + p.getInt("port", 8765)); updateQr(); }
     }
 
     // ---- helpers ----

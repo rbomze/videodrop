@@ -23,5 +23,17 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- setup link from the QR code in the VideoDrop app on the TV: videodrop://setup?h=...&p=...&t=...&f=... -->
+        <activity android:name=".ProvisionActivity" android:exported="true" android:label="VideoDropper"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"
+            android:taskAffinity="" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="videodrop" android:host="setup" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
