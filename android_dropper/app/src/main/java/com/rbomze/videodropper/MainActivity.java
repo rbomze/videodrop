@@ -491,7 +491,8 @@ public class MainActivity extends Activity {
 
     private void command(String json) { if (remote != null) remote.send(json); }
 
-    private int volumeStep() { return Math.max(1, vMax / 25); }
+    /** One step per press, like the TV's own remote (the same for the on-screen buttons and the phone's volume buttons). */
+    private int volumeStep() { return 1; }
 
     private static String fmt(long ms) {
         long s = Math.max(0, ms) / 1000;
