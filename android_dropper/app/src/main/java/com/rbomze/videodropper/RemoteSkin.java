@@ -29,6 +29,9 @@ abstract class RemoteSkin {
     /** Builds the remote. */
     abstract View build(Context context, RemoteActions actions);
 
+    /** True when the skin uses the whole screen on the Remote tab: the tab bar is hidden there (the skin has a key for Config). */
+    boolean fullScreen() { return false; }
+
     /** True when the skin shows the connection itself (LINK): the app then hides its own "Connecting / Connected" line, which would move the remote. */
     boolean showsLink() { return false; }
 

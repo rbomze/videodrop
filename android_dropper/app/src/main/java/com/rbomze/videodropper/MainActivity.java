@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private TextView rStatus, rHint, rSetup;
     private Button rOpenConfig;
     private FrameLayout skinHost;
+    private LinearLayout bar; // the tabs
     private View rControls;
     private RemoteSkin skin;
     private String skinId;
@@ -139,7 +140,7 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
         tabRemote = tabButton("Remote");
         tabConfig = tabButton("Config");
         bar.addView(tabRemote, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -312,6 +313,7 @@ public class MainActivity extends Activity {
     private void select(int which) {
         if (tab == which) { if (which == TAB_REMOTE && resumed && remote == null) startRemote(); return; }
         tab = which;
+        updateTabBar();
         tabRemote.setBackgroundColor(which == TAB_REMOTE ? 0xFF3A4180 : 0xFF2A2F55);
         tabConfig.setBackgroundColor(which == TAB_CONFIG ? 0xFF3A4180 : 0xFF2A2F55);
         tabRemote.setTypeface(null, which == TAB_REMOTE ? Typeface.BOLD : Typeface.NORMAL);
@@ -363,7 +365,13 @@ public class MainActivity extends Activity {
         skin = RemoteSkin.create(id);
         skinHost.removeAllViews();
         skinHost.addView(skin.build(this, actions));
+        updateTabBar();
         renderRemote();
+    }
+
+    /** A full-screen skin has no tab bar on the Remote tab; the Config tab always has one. */
+    private void updateTabBar() {
+        if (bar != null) bar.setVisibility(tab == TAB_REMOTE && skin != null && skin.fullScreen() ? View.GONE : View.VISIBLE);
     }
 
     /** What the keys of a skin do. */

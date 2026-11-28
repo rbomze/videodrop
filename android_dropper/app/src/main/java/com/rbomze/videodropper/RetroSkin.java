@@ -28,6 +28,8 @@ final class RetroSkin extends RemoteSkin {
     private RemoteModel last = new RemoteModel();
     private android.os.Handler ui;
 
+    @Override boolean fullScreen() { return true; }
+
     @Override boolean showsLink() { return true; }
 
     @Override String label() { return "Retro (LED)"; }
