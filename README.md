@@ -36,7 +36,8 @@ You need VideoDrop on the TV plus at least one dropper. Any other client works t
 - **Optional rewrite rules per service.** A service can change the link before the app gets it: add an autoplay flag, or turn it into the internal link its app expects. The built-in arte service uses this to start playing right away.
 - **Two tabs on the TV.** *Config* holds the settings, the TV's address and the latest drops. *Services* lists every service with its status (installed / not found); select one to see its package and the links it opens. Inside the details the tab reads "◀ Services" and has the focus, so one press (or the remote's Back key) returns to the list.
 - **Droppers are not picky.** They only pull the link out of whatever text an app shares ("I thought you might like … https://…") and send it. The TV decides what to do with it.
-- **POST only.** The link is the request body (no URL-escaping) and the password is the `X-Token` header, so neither ever appears in a URL.
+- **A remote control on the phone.** VideoDropper has a **Remote** tab: what is playing (app, title), a progress bar you can drag to seek, play/pause, stop, previous/next, ±10 seconds, the TV's volume (also with the phone's volume buttons) and a button to send the link from the clipboard. It talks to the TV over a WebSocket on the same port and is connected only while the tab is in front. Progress and seeking need the TV's **Remote access** permission; the buttons and the volume work without it. What a button does is up to the playing app.
+- **POST only for links.** The link is the request body (no URL-escaping) and the password is the `X-Token` header, so neither ever appears in a URL.
 - **HTTP and HTTPS on one port.** The TLS certificate is generated on the TV when the app first runs; its private key never leaves the device.
 - **Brute-force protection:** 3 wrong passwords within 60 seconds silently block that IP address for 4 minutes.
 - **Privacy:** VideoDrop keeps the latest drops in memory only, and shows only the domain of each link (`www.zdf.de/...`), never the path or query. Nothing is written to disk, and it is cleared when the app stops.
@@ -93,6 +94,7 @@ The **Config** tab shows the TV's address, the certificate fingerprint and the l
    - **by hand:** open VideoDropper, enter the TV's **IP address**, **port** and **password** (leave **HTTPS** on), tap **Trust certificate…**, compare the fingerprint with the one shown on the TV, and confirm. This is needed once for each address.
 3. Tap **Test connection**; it should say *Connected*.
 4. In any app (Disney+, ZDF, ARD, a browser, …) tap **Share** and choose **VideoDropper**. The video opens on the TV.
+5. VideoDropper opens on its **Remote** tab once the TV is set up (on **Config** until then). Use it to pause, seek, skip and change the volume of whatever is playing; the phone's volume buttons control the TV's volume while the tab is open. Leaving the app disconnects the remote.
 
 The QR code contains the password, so show it only to people you trust. It is a link of the form `videodrop://setup?h=<host>&p=<port>&t=<password>&f=<certificate fingerprint>`. The fingerprint comes from the TV's own screen, so VideoDropper accepts only that certificate and refuses any other one. Any app or web page can open such a link, so VideoDropper saves nothing until you confirm. The browser extensions have no QR setup.
 

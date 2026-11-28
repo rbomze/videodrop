@@ -80,6 +80,9 @@ public class DropClient {
         public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
     }
 
+    /** A TLS context that accepts only the certificate with this fingerprint. */
+    static SSLContext pinnedContext(String fingerprint) throws Exception { return context(new PinnedTrust(fingerprint)); }
+
     private static SSLContext context(TrustManager tm) throws Exception {
         SSLContext c = SSLContext.getInstance("TLS");
         c.init(null, new TrustManager[]{tm}, null);
