@@ -325,22 +325,24 @@ public class MainActivity extends Activity {
     private LinearLayout buildRemote() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(dp(16), dp(12), dp(16), dp(28));
+        r.setPadding(0, dp(12), 0, 0); // the remote itself runs edge to edge
 
         rStatus = text("", 14, true);
-        rStatus.setPadding(dp(4), 0, 0, dp(6));
+        rStatus.setPadding(dp(20), 0, dp(20), dp(6));
         r.addView(rStatus);
         rHint = text("", 12, false);
-        rHint.setPadding(dp(4), 0, dp(4), dp(8));
+        rHint.setPadding(dp(20), 0, dp(20), dp(8));
         r.addView(rHint);
 
         // shown when the TV is not set up yet
         rSetup = text("Set up your TV first: enter its address and trust its certificate, or scan the QR code shown by VideoDrop on the TV.", 15, false);
-        rSetup.setPadding(dp(4), dp(16), dp(4), dp(8));
+        rSetup.setPadding(dp(20), dp(16), dp(20), dp(8));
         r.addView(rSetup);
         rOpenConfig = button("Open Config");
         rOpenConfig.setOnClickListener(v -> select(TAB_CONFIG));
-        r.addView(rOpenConfig);
+        LinearLayout.LayoutParams ocl = new LinearLayout.LayoutParams(-1, -2);
+        ocl.setMargins(dp(16), 0, dp(16), 0);
+        r.addView(rOpenConfig, ocl);
 
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -381,6 +383,7 @@ public class MainActivity extends Activity {
         public void volumeSet(int percent) { command("{\"cmd\":\"volume\",\"set\":" + percent + "}"); }
         public void mute() { command("{\"cmd\":\"mute\"}"); }
         public void clipboard() { sendClipboard(); }
+        public void openConfig() { select(TAB_CONFIG); }
     };
 
     private void startRemote() {

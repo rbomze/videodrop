@@ -18,4 +18,6 @@ interface RemoteActions {
     void mute();
     /** Sends the link on the clipboard to the TV. */
     void clipboard();
+    /** Opens the Config tab. */
+    void openConfig();
 }

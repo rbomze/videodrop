@@ -37,7 +37,7 @@ final class ClassicSkin extends RemoteSkin {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
         body.setPadding(dp(16), dp(16), dp(16), dp(22));
-        body.setBackground(shape(PANEL, false, 30));
+        body.setBackground(shape(PANEL, false, 0)); // edge to edge, square corners
 
         // the display
         LinearLayout screen = new LinearLayout(ctx);
@@ -128,22 +128,13 @@ final class ClassicSkin extends RemoteSkin {
             public void onStartTrackingTouch(SeekBar sb) { volDragging = true; }
             public void onStopTrackingTouch(SeekBar sb) { volDragging = false; a.volumeSet(Math.round(sb.getProgress() * 100f / Math.max(1, sb.getMax()))); }
         });
-        // send the link on the clipboard: a red key with an icon, full width
-        clip = new ImageButton(ctx);
-        clip.setImageResource(R.drawable.ic_clipboard);
-        clip.setColorFilter(0xFFFFFFFF);
-        clip.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        StateListDrawable cb = new StateListDrawable();
-        cb.addState(new int[]{android.R.attr.state_pressed}, shape(ACCENT_DOWN, false, 18));
-        cb.addState(new int[]{}, shape(ACCENT_KEY, false, 18));
-        clip.setBackground(cb);
-        clip.setPadding(dp(12), dp(12), dp(12), dp(12));
-        clip.setStateListAnimator(null);
-        clip.setContentDescription("Send link from clipboard");
-        key(clip, a::clipboard);
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(60));
-        cl.topMargin = dp(16);
-        whole.addView(clip, cl);
+        // clipboard, config and one spare key (not used yet)
+        clip = roundIcon(R.drawable.ic_clipboard, 58, KEY, KEY_DOWN);
+        ImageButton cfgKey = roundIcon(R.drawable.ic_settings, 58, KEY, KEY_DOWN);
+        ImageButton spare = roundIcon(0, 58, KEY, KEY_DOWN);
+        spare.setEnabled(false); spare.setAlpha(0.35f);
+        key(clip, a::clipboard); key(cfgKey, a::openConfig);
+        addRow(body, 24, clip, cfgKey, spare);
         return whole;
     }
 

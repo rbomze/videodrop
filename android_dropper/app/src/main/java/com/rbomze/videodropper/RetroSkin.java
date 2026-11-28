@@ -40,7 +40,7 @@ final class RetroSkin extends RemoteSkin {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16), dp(14), dp(16), dp(22));
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{BODY_TOP, BODY_BOTTOM});
-        bg.setCornerRadius(dp(18)); bg.setStroke(dp(1), 0xFF4A1519);
+        // edge to edge, square corners
         body.setBackground(bg);
 
         // the model label, like on a real remote
@@ -146,23 +146,13 @@ final class RetroSkin extends RemoteSkin {
         body.addView(vrow, new LinearLayout.LayoutParams(-1, -2));
         volDown = iconKey(R.drawable.ic_vol_down, false); mute = iconKey(R.drawable.ic_mute, false); volUp = iconKey(R.drawable.ic_vol_up, false);
         addKeys(body, 8, 56, volDown, mute, volUp);
-        // send the link on the clipboard: one red key over the full width
-        clip = new ImageButton(ctx);
-        clip.setImageResource(R.drawable.ic_clipboard);
-        clip.setColorFilter(0xFFFFFFFF);
-        clip.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        StateListDrawable cb = new StateListDrawable();
-        cb.addState(new int[]{android.R.attr.state_pressed}, neon(0xFFFF7A7A, 0xFFFFB0B0, 0xFFFFFFFF));
-        cb.addState(new int[]{}, neon(0xCCD01818, RED, 0xFFFF8A7A));
-        clip.setBackground(cb);
-        clip.setPadding(dp(12), dp(12), dp(12), dp(12));
-        clip.setStateListAnimator(null);
-        clip.setContentDescription("Send link from clipboard");
-        key(clip, a::clipboard);
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(56));
-        cl.topMargin = dp(18);
-        body.addView(clip, cl);
-        hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1)); key(mute, a::mute);
+        // clipboard, config and one spare key (not used yet), a third of the width each
+        clip = iconKey(R.drawable.ic_clipboard, false);
+        ImageButton cfgKey = iconKey(R.drawable.ic_settings, false);
+        ImageButton spare = iconKey(0, false);
+        spare.setEnabled(false); spare.setAlpha(0.35f);
+        key(clip, a::clipboard); key(cfgKey, a::openConfig);
+        addKeys(body, 18, 56, clip, cfgKey, spare);
         return body;
     }
 
