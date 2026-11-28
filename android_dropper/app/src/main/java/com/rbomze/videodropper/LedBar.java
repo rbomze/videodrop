@@ -16,15 +16,16 @@ final class LedBar extends View {
     }
 
     private final int cells, color;
+    private final boolean vertical;
     private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG), lit = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float value;
     private boolean touchable, dragging;
     private int lastCell = -1;
     private Listener listener;
 
-    LedBar(Context c, int cells, int color) {
+    LedBar(Context c, int cells, int color, boolean vertical) {
         super(c);
-        this.cells = cells; this.color = color;
+        this.cells = cells; this.color = color; this.vertical = vertical;
         setLayerType(LAYER_TYPE_SOFTWARE, null);
         dim.setColor(color); dim.setAlpha(0x26);
         glow.setMaskFilter(new BlurMaskFilter(5 * c.getResources().getDisplayMetrics().density, BlurMaskFilter.Blur.NORMAL));
@@ -41,25 +42,29 @@ final class LedBar extends View {
 
     @Override protected void onDraw(Canvas c) {
         float pad = 4 * getResources().getDisplayMetrics().density, w = getWidth() - 2 * pad, h = getHeight() - 2 * pad;
-        float cw = w / cells, gap = cw * 0.22f;
+        float cell = (vertical ? h : w) / cells, gap = cell * 0.22f;
+        int lit = Math.round(value * cells);
         for (int i = 0; i < cells; i++) {
-            float x = pad + i * cw;
-            RectF r = new RectF(x + gap / 2, pad, x + cw - gap / 2, pad + h);
-            c.drawRoundRect(r, cw * 0.18f, cw * 0.18f, dim);
-            float on = i < Math.round(value * cells) ? 1f : 0f;
-            if (on <= 0.02f) continue;
-            boolean head = i == Math.round(value * cells) - 1 && touchable;
-            int a = (int) (0xFF * on);
-            glow.setColor(color); glow.setAlpha((int) (0xC0 * on));
-            c.drawRoundRect(r, cw * 0.18f, cw * 0.18f, glow);
-            lit.setColor(SegmentText.blend(color, 0xFFFFFFFF, head ? 0.7f : 0.3f * on)); lit.setAlpha(a);
-            c.drawRoundRect(r, cw * 0.18f, cw * 0.18f, lit);
+            RectF r;
+            if (vertical) { float y = pad + h - (i + 1) * cell; r = new RectF(pad, y + gap / 2, pad + w, y + cell - gap / 2); } // the first cell is at the bottom
+            else { float x = pad + i * cell; r = new RectF(x + gap / 2, pad, x + cell - gap / 2, pad + h); }
+            float round = Math.min(r.width(), r.height()) * 0.25f;
+            c.drawRoundRect(r, round, round, dim);
+            if (i >= lit) continue;
+            boolean head = i == lit - 1 && touchable;
+            glow.setColor(color); glow.setAlpha(0xC0);
+            c.drawRoundRect(r, round, round, glow);
+            lit_(head);
+            c.drawRoundRect(r, round, round, this.lit);
         }
     }
 
+    private void lit_(boolean head) { lit.setColor(SegmentText.blend(color, 0xFFFFFFFF, head ? 0.7f : 0.3f)); }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (!touchable || !isEnabled()) return false;
-        float frac = Math.max(0f, Math.min(1f, e.getX() / Math.max(1, getWidth())));
+        float frac = vertical ? 1f - e.getY() / Math.max(1, getHeight()) : e.getX() / Math.max(1, getWidth());
+        frac = Math.max(0f, Math.min(1f, frac));
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 getParent().requestDisallowInterceptTouchEvent(true);
