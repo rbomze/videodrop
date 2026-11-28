@@ -134,6 +134,7 @@ public class MainActivity extends Activity {
         configScroll = new ScrollView(this);
         configScroll.addView(l);
         remoteScroll = new ScrollView(this);
+        remoteScroll.setFillViewport(true); // the remote uses the full height
         remoteScroll.addView(buildRemote());
 
         LinearLayout root = new LinearLayout(this);
@@ -348,9 +349,9 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         rControls = c;
         skinHost = new FrameLayout(this);
-        c.addView(skinHost, new LinearLayout.LayoutParams(-1, -2));
+        c.addView(skinHost, new LinearLayout.LayoutParams(-1, 0, 1f)); // takes the whole height
 
-        r.addView(c);
+        r.addView(c, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         applySkin(p.getString("skin", RemoteSkin.DEFAULT));
         return r;

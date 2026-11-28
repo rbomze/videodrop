@@ -111,17 +111,17 @@ final class RetroSkin extends RemoteSkin {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(30)); pl.topMargin = dp(8);
         lcd.addView(progress, pl);
 
-        // keys
+        // keys: the transport keys over the full width
         back = textKey("−10"); fwd = textKey("+10");
         play = iconKey(R.drawable.ic_play, true);
         prev = iconKey(R.drawable.ic_prev, false); next = iconKey(R.drawable.ic_next, false); stop = iconKey(R.drawable.ic_stop, false);
-        addKeys(body, 18, 74, prev, play, next);
-        addKeys(body, 10, 56, back, stop, fwd);
+        addKeys(body, 18, 74, 1.3f, prev, play, next);
+        addKeys(body, 10, 56, 1f, back, stop, fwd);
         key(prev, a::previous); key(next, a::next); key(play, a::toggle); key(stop, a::stop); key(back, a::back); key(fwd, a::forward);
 
-        // volume
+        // the volume level
         TextView vl = mono("VOLUME", 10, DIM);
-        LinearLayout.LayoutParams vll = new LinearLayout.LayoutParams(-2, -2); vll.topMargin = dp(20);
+        LinearLayout.LayoutParams vll = new LinearLayout.LayoutParams(-2, -2); vll.topMargin = dp(18);
         body.addView(vl, vll);
         LinearLayout vrow = new LinearLayout(ctx);
         vrow.setGravity(Gravity.CENTER_VERTICAL);
@@ -136,16 +136,34 @@ final class RetroSkin extends RemoteSkin {
         vrow.addView(volBar, new LinearLayout.LayoutParams(0, dp(34), 1f));
         vrow.addView(volNum, new LinearLayout.LayoutParams(-2, dp(34)));
         body.addView(vrow, new LinearLayout.LayoutParams(-1, -2));
-        volDown = iconKey(R.drawable.ic_vol_down, false); mute = iconKey(R.drawable.ic_mute, false); volUp = iconKey(R.drawable.ic_vol_up, false);
-        addKeys(body, 8, 56, volDown, mute, volUp);
-        hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1)); key(mute, a::mute);
-        // clipboard, config and one spare key (not used yet), a third of the width each
+
+        // below: four keys on the left (two by two), volume up over volume down on the right, like a real remote
+        mute = iconKey(R.drawable.ic_mute, false);
         clip = iconKey(R.drawable.ic_clipboard, false);
         ImageButton cfgKey = iconKey(R.drawable.ic_settings, false);
         ImageButton spare = iconKey(0, false);
         spare.setEnabled(false); spare.setAlpha(0.35f);
-        key(clip, a::clipboard); key(cfgKey, a::openConfig);
-        addKeys(body, 18, 56, clip, cfgKey, spare);
+        volUp = iconKey(R.drawable.ic_vol_up, false); volDown = iconKey(R.drawable.ic_vol_down, false);
+        hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1));
+        key(mute, a::mute); key(clip, a::clipboard); key(cfgKey, a::openConfig);
+
+        LinearLayout lower = new LinearLayout(ctx);
+        lower.setMinimumHeight(dp(2 * 56 + 10));
+        LinearLayout left = new LinearLayout(ctx);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.addView(pair(mute, clip), new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(-1, 0, 1f); l2.topMargin = dp(10);
+        left.addView(pair(cfgKey, spare), l2);
+        lower.addView(left, new LinearLayout.LayoutParams(0, -1, 2f));
+        LinearLayout right = new LinearLayout(ctx);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.addView(volUp, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams rd = new LinearLayout.LayoutParams(-1, 0, 1f); rd.topMargin = dp(10);
+        right.addView(volDown, rd);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -1, 1f); rl.leftMargin = dp(10);
+        lower.addView(right, rl);
+        LinearLayout.LayoutParams lw = new LinearLayout.LayoutParams(-1, 0, 2.2f); lw.topMargin = dp(8);
+        body.addView(lower, lw);
         return body;
     }
 
@@ -234,16 +252,27 @@ final class RetroSkin extends RemoteSkin {
         return b;
     }
 
-    private void addKeys(LinearLayout body, int topDp, int heightDp, View a, View b, View c) {
+    /** A row of three keys that takes its share of the free height (at least heightDp). */
+    private void addKeys(LinearLayout body, int topDp, int heightDp, float weight, View a, View b, View c) {
         LinearLayout row = new LinearLayout(ctx);
+        row.setMinimumHeight(dp(heightDp));
         View[] vs = {a, b, c};
         for (int i = 0; i < 3; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(heightDp), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
             if (i > 0) lp.leftMargin = dp(10);
             row.addView(vs[i], lp);
         }
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(topDp);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, 0, weight); rl.topMargin = dp(topDp);
         body.addView(row, rl);
+    }
+
+    /** Two keys side by side. */
+    private LinearLayout pair(View a, View b) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.addView(a, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); lp.leftMargin = dp(10);
+        row.addView(b, lp);
+        return row;
     }
 
     private void key(View v, Runnable action) {
