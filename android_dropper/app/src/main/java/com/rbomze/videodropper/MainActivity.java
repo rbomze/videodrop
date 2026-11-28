@@ -15,6 +15,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.*;
@@ -302,19 +303,24 @@ public class MainActivity extends Activity {
 
     // ---- remote control ----
 
+    // colours of the remote
+    private static final int PANEL = 0xFF262A3F, SCREEN = 0xFF14161F, KEY = 0xFF353B57, KEY_DOWN = 0xFF5560A0, ACCENT_KEY = 0xFFFF3B47, ACCENT_DOWN = 0xFFFF7078, ACCENT_TEXT = 0xFFFF6B75;
+
     private LinearLayout buildRemote() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(dp(20), dp(16), dp(20), dp(28));
+        r.setPadding(dp(16), dp(12), dp(16), dp(28));
 
         rStatus = text("", 14, true);
+        rStatus.setPadding(dp(4), 0, 0, dp(6));
         r.addView(rStatus);
         rHint = text("", 12, false);
+        rHint.setPadding(dp(4), 0, dp(4), dp(8));
         r.addView(rHint);
 
         // shown when the TV is not set up yet
         rSetup = text("Set up your TV first: enter its address and trust its certificate, or scan the QR code shown by VideoDrop on the TV.", 15, false);
-        rSetup.setPadding(0, dp(16), 0, dp(8));
+        rSetup.setPadding(dp(4), dp(16), dp(4), dp(8));
         r.addView(rSetup);
         rOpenConfig = button("Open Config");
         rOpenConfig.setOnClickListener(v -> select(TAB_CONFIG));
@@ -324,84 +330,115 @@ public class MainActivity extends Activity {
         LinearLayout c = (LinearLayout) rControls;
         c.setOrientation(LinearLayout.VERTICAL);
 
-        // what is playing
-        rApp = text("", 12, true);
-        rApp.setTextColor(0xFFFF6B75);
-        rApp.setPadding(0, dp(20), 0, 0);
-        c.addView(rApp);
-        rTitle = text("", 22, true);
-        c.addView(rTitle);
-        rSub = text("", 14, false);
-        c.addView(rSub);
+        // the body of the remote
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setGravity(Gravity.CENTER_HORIZONTAL);
+        body.setPadding(dp(16), dp(16), dp(16), dp(22));
+        body.setBackground(rounded(PANEL, 30));
+        c.addView(body, new LinearLayout.LayoutParams(-1, -2));
 
-        // progress: drag to seek
+        // the display: what is playing, and the progress bar (drag it to seek)
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.setPadding(dp(16), dp(14), dp(16), dp(10));
+        screen.setBackground(rounded(SCREEN, 18));
+        body.addView(screen, new LinearLayout.LayoutParams(-1, -2));
+        rApp = text("", 12, true);
+        rApp.setTextColor(ACCENT_TEXT);
+        screen.addView(rApp);
+        rTitle = text("", 20, true);
+        screen.addView(rTitle);
+        rSub = text("", 13, false);
+        screen.addView(rSub);
         LinearLayout prog = new LinearLayout(this);
         prog.setGravity(Gravity.CENTER_VERTICAL);
-        rElapsed = text("0:00", 13, false);
-        rTotal = text("0:00", 13, false);
+        rElapsed = text("0:00", 12, false);
+        rTotal = text("0:00", 12, false);
         rSeek = new SeekBar(this);
+        tint(rSeek);
         prog.addView(rElapsed);
         prog.addView(rSeek, new LinearLayout.LayoutParams(0, -2, 1f));
         prog.addView(rTotal);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.topMargin = dp(14);
-        c.addView(prog, pl);
+        pl.topMargin = dp(10);
+        screen.addView(prog, pl);
         rSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) { if (fromUser) rElapsed.setText(fmt(progress)); }
             public void onStartTrackingTouch(SeekBar sb) { dragging = true; }
             public void onStopTrackingTouch(SeekBar sb) {
                 dragging = false;
+                sb.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                 pPos = sb.getProgress(); pStamp = SystemClock.elapsedRealtime();
                 ignorePushUntil = pStamp + 1500; // do not jump back to a push that was sent before the seek
                 command("{\"cmd\":\"seek\",\"pos\":" + sb.getProgress() + "}");
             }
         });
 
-        // transport
-        LinearLayout t = new LinearLayout(this);
-        t.setGravity(Gravity.CENTER);
-        rPrev = iconButton(R.drawable.ic_prev); rBack = textButton("−10 s"); rPlay = iconButton(R.drawable.ic_play);
-        rFwd = textButton("+10 s"); rNext = iconButton(R.drawable.ic_next);
-        for (View v : new View[]{rPrev, rBack, rPlay, rFwd, rNext}) t.addView(v, new LinearLayout.LayoutParams(0, dp(64), 1f));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-        tl.topMargin = dp(16);
-        c.addView(t, tl);
-        rStop = iconButton(R.drawable.ic_stop);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(96), dp(52));
-        sl.topMargin = dp(8);
-        sl.gravity = Gravity.CENTER_HORIZONTAL;
-        c.addView(rStop, sl);
-        rPrev.setOnClickListener(v -> command("{\"cmd\":\"prev\"}"));
-        rNext.setOnClickListener(v -> command("{\"cmd\":\"next\"}"));
-        rPlay.setOnClickListener(v -> command("{\"cmd\":\"toggle\"}"));
-        rStop.setOnClickListener(v -> command("{\"cmd\":\"stop\"}"));
+        // the keys: a big play/pause in the middle with ten seconds back and forward at its sides,
+        // and previous / stop / next below
+        rBack = roundText("−10", 58, KEY, KEY_DOWN);
+        rPlay = roundIcon(R.drawable.ic_play, 96, ACCENT_KEY, ACCENT_DOWN);
+        rFwd = roundText("+10", 58, KEY, KEY_DOWN);
+        LinearLayout k1 = keyRow(rBack, rPlay, rFwd, 18);
+        LinearLayout.LayoutParams k1l = new LinearLayout.LayoutParams(-2, -2);
+        k1l.topMargin = dp(24);
+        body.addView(k1, k1l);
+        rPrev = roundIcon(R.drawable.ic_prev, 58, KEY, KEY_DOWN);
+        rStop = roundIcon(R.drawable.ic_stop, 58, KEY, KEY_DOWN);
+        rNext = roundIcon(R.drawable.ic_next, 58, KEY, KEY_DOWN);
+        LinearLayout k2 = keyRow(rPrev, rStop, rNext, 18);
+        LinearLayout.LayoutParams k2l = new LinearLayout.LayoutParams(-2, -2);
+        k2l.topMargin = dp(16);
+        body.addView(k2, k2l);
+        key(rPrev, () -> command("{\"cmd\":\"prev\"}"));
+        key(rNext, () -> command("{\"cmd\":\"next\"}"));
+        key(rPlay, () -> command("{\"cmd\":\"toggle\"}"));
+        key(rStop, () -> command("{\"cmd\":\"stop\"}"));
         // ten seconds: through the media session when the app allows seeking, otherwise with the rewind / fast-forward keys
-        rBack.setOnClickListener(v -> command(pCanSeek ? "{\"cmd\":\"skip\",\"delta\":-10000}" : "{\"cmd\":\"rew\"}"));
-        rFwd.setOnClickListener(v -> command(pCanSeek ? "{\"cmd\":\"skip\",\"delta\":10000}" : "{\"cmd\":\"ff\"}"));
+        key(rBack, () -> command(pCanSeek ? "{\"cmd\":\"skip\",\"delta\":-10000}" : "{\"cmd\":\"rew\"}"));
+        key(rFwd, () -> command(pCanSeek ? "{\"cmd\":\"skip\",\"delta\":10000}" : "{\"cmd\":\"ff\"}"));
 
-        // volume (the phone's volume buttons do the same while this tab is open)
-        TextView vh = text("Volume", 15, true);
-        vh.setPadding(0, dp(24), 0, dp(4));
-        c.addView(vh);
-        LinearLayout v = new LinearLayout(this);
-        v.setGravity(Gravity.CENTER_VERTICAL);
-        rVolDown = iconButton(R.drawable.ic_vol_down); rVolUp = iconButton(R.drawable.ic_vol_up); rMute = iconButton(R.drawable.ic_mute);
+        // volume: a rocker (plus on top, minus below, the level between) and a mute key; held keys repeat
+        LinearLayout rocker = new LinearLayout(this);
+        rocker.setOrientation(LinearLayout.VERTICAL);
+        rocker.setGravity(Gravity.CENTER_HORIZONTAL);
+        rocker.setBackground(rounded(SCREEN, 40));
+        rVolUp = rockerKey(R.drawable.ic_vol_up);
+        rVolDown = rockerKey(R.drawable.ic_vol_down);
+        rVolText = text("0", 18, true);
+        rVolText.setGravity(Gravity.CENTER);
+        rocker.addView(rVolUp, new LinearLayout.LayoutParams(dp(76), dp(66)));
+        rocker.addView(rVolText, new LinearLayout.LayoutParams(dp(76), -2));
+        rocker.addView(rVolDown, new LinearLayout.LayoutParams(dp(76), dp(66)));
+        rMute = roundIcon(R.drawable.ic_mute, 58, KEY, KEY_DOWN);
+        LinearLayout vrow = new LinearLayout(this);
+        vrow.setGravity(Gravity.CENTER_VERTICAL);
+        vrow.addView(rocker, new LinearLayout.LayoutParams(dp(76), dp(200)));
+        View gap = new View(this);
+        vrow.addView(gap, new LinearLayout.LayoutParams(dp(40), 1));
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setGravity(Gravity.CENTER_HORIZONTAL);
+        side.addView(rMute, new LinearLayout.LayoutParams(dp(58), dp(58)));
+        TextView ml = text("Mute", 11, false);
+        ml.setGravity(Gravity.CENTER);
+        side.addView(ml);
+        vrow.addView(side);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2);
+        vl.topMargin = dp(26);
+        body.addView(vrow, vl);
+        hold(rVolUp, () -> command("{\"cmd\":\"volume\",\"delta\":" + volumeStep() + "}"));
+        hold(rVolDown, () -> command("{\"cmd\":\"volume\",\"delta\":-" + volumeStep() + "}"));
+        key(rMute, () -> command("{\"cmd\":\"mute\"}"));
         rVol = new SeekBar(this);
         rVol.setMax(100);
-        rVolText = text("", 13, false);
-        rVolText.setMinWidth(dp(44));
-        rVolText.setGravity(Gravity.END);
-        v.addView(rVolDown, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        v.addView(rVol, new LinearLayout.LayoutParams(0, -2, 1f));
-        v.addView(rVolUp, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        v.addView(rMute, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        c.addView(v);
-        c.addView(rVolText);
-        rVolDown.setOnClickListener(x -> command("{\"cmd\":\"volume\",\"delta\":-" + volumeStep() + "}"));
-        rVolUp.setOnClickListener(x -> command("{\"cmd\":\"volume\",\"delta\":" + volumeStep() + "}"));
-        rMute.setOnClickListener(x -> command("{\"cmd\":\"mute\"}"));
+        tint(rVol);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.topMargin = dp(18);
+        body.addView(rVol, sl);
         rVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) { if (fromUser) rVolText.setText(Math.round(progress * 100f / vMax) + " %"); }
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) { if (fromUser) rVolText.setText(String.valueOf(Math.round(progress * 100f / vMax))); }
             public void onStartTrackingTouch(SeekBar sb) { volDragging = true; }
             public void onStopTrackingTouch(SeekBar sb) { volDragging = false; command("{\"cmd\":\"volume\",\"set\":" + Math.round(sb.getProgress() * 100f / vMax) + "}"); }
         });
@@ -409,7 +446,7 @@ public class MainActivity extends Activity {
         // a link from the clipboard: just a button
         rClip = button("Send link from clipboard");
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-        cl.topMargin = dp(28);
+        cl.topMargin = dp(20);
         c.addView(rClip, cl);
         rClip.setOnClickListener(x -> sendClipboard());
 
@@ -418,15 +455,111 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private ImageButton iconButton(int icon) {
+    // ---- the look and feel of the keys ----
+
+    private android.graphics.drawable.GradientDrawable shape(int color, boolean oval, int radiusDp) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setShape(oval ? android.graphics.drawable.GradientDrawable.OVAL : android.graphics.drawable.GradientDrawable.RECTANGLE);
+        d.setColor(color);
+        if (!oval) d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private android.graphics.drawable.Drawable rounded(int color, int radiusDp) { return shape(color, false, radiusDp); }
+
+    /** A key's background: the colour, a lighter one while pressed. */
+    private android.graphics.drawable.Drawable keyBackground(int fill, int pressed, boolean oval) {
+        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_pressed}, shape(pressed, oval, 40));
+        sl.addState(new int[]{}, shape(fill, oval, 40));
+        return sl;
+    }
+
+    private ImageButton roundIcon(int icon, int sizeDp, int fill, int pressed) {
         ImageButton b = new ImageButton(this);
         b.setImageResource(icon);
         b.setColorFilter(0xFFFFFFFF);
         b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        b.setBackground(keyBackground(fill, pressed, true));
+        int pad = dp(sizeDp * 28 / 100);
+        b.setPadding(pad, pad, pad, pad);
+        b.setStateListAnimator(null);
         return b;
     }
 
-    private Button textButton(String label) { Button b = button(label); b.setTextSize(13); b.setPadding(0, 0, 0, 0); return b; }
+    private Button roundText(String label, int sizeDp, int fill, int pressed) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setTypeface(null, Typeface.BOLD);
+        b.setTextColor(0xFFFFFFFF);
+        b.setBackground(keyBackground(fill, pressed, true));
+        b.setPadding(0, 0, 0, 0);
+        b.setStateListAnimator(null);
+        return b;
+    }
+
+    /** One of the two halves of the volume rocker: no background of its own, a lighter patch while pressed. */
+    private ImageButton rockerKey(int icon) {
+        ImageButton b = new ImageButton(this);
+        b.setImageResource(icon);
+        b.setColorFilter(0xFFFFFFFF);
+        b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_pressed}, shape(KEY_DOWN, false, 34));
+        sl.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0x00000000));
+        b.setBackground(sl);
+        int pad = dp(16);
+        b.setPadding(pad, pad, pad, pad);
+        b.setStateListAnimator(null);
+        return b;
+    }
+
+    /** Three round keys side by side. */
+    private LinearLayout keyRow(View a, View b, View c, int gapDp) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        for (View v : new View[]{a, b, c}) {
+            int size = v == rPlay ? 96 : 58;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(size), dp(size));
+            if (v != a) lp.leftMargin = dp(gapDp);
+            row.addView(v, lp);
+        }
+        return row;
+    }
+
+    /** Every key press gives a small vibration, like pressing a button. */
+    private void key(View v, Runnable action) {
+        v.setOnClickListener(x -> { x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); action.run(); });
+    }
+
+    /** A key that repeats while it is held (the volume keys): once at once, then after a short pause about six times a second. */
+    private void hold(View v, Runnable action) {
+        final Runnable repeat = new Runnable() { @Override public void run() { action.run(); v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); ui.postDelayed(this, 160); } };
+        v.setOnTouchListener((x, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    x.setPressed(true);
+                    x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (x.isEnabled()) { action.run(); ui.postDelayed(repeat, 450); }
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    x.setPressed(false);
+                    ui.removeCallbacks(repeat);
+                    return true;
+                default: return true;
+            }
+        });
+    }
+
+    /** The red of the app for the sliders. */
+    private void tint(SeekBar sb) {
+        android.content.res.ColorStateList red = android.content.res.ColorStateList.valueOf(ACCENT_TEXT);
+        sb.setProgressTintList(red);
+        sb.setThumbTintList(red);
+    }
 
     private void startRemote() {
         if (remote != null) return;
@@ -540,10 +673,9 @@ public class MainActivity extends Activity {
         rTotal.setText(pActive && pDur > 0 ? fmt(pDur) : "–:––");
         if (!pActive) { rSeek.setProgress(0); rElapsed.setText("0:00"); } else updateProgress();
         rPlay.setImageResource("playing".equals(pState) || "buffering".equals(pState) ? R.drawable.ic_pause : R.drawable.ic_play);
-        for (View b : new View[]{rPrev, rBack, rPlay, rFwd, rNext, rStop, rVolDown, rVolUp, rMute, rVol}) b.setEnabled(ok);
-        rBack.setEnabled(ok); rFwd.setEnabled(ok);
-        rMute.setAlpha(vMuted ? 1f : 0.55f);
-        if (!volDragging) { rVol.setMax(vMax); rVol.setProgress(vLevel); rVolText.setText(Math.round(vLevel * 100f / vMax) + " %" + (vMuted ? " (muted)" : "")); }
+        for (View b : new View[]{rPrev, rBack, rPlay, rFwd, rNext, rStop, rVolDown, rVolUp, rMute, rVol}) { b.setEnabled(ok); b.setAlpha(ok ? 1f : 0.4f); }
+        rMute.setBackground(keyBackground(vMuted ? ACCENT_KEY : KEY, vMuted ? ACCENT_DOWN : KEY_DOWN, true)); // lit while muted
+        if (!volDragging) { rVol.setMax(vMax); rVol.setProgress(vLevel); rVolText.setText(String.valueOf(Math.round(vLevel * 100f / vMax))); }
         rClip.setEnabled(configured());
     }
 
