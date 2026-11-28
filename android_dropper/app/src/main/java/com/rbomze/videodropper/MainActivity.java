@@ -368,7 +368,8 @@ public class MainActivity extends Activity {
 
     /** What the keys of a skin do. */
     private final RemoteActions actions = new RemoteActions() {
-        public void toggle() { command("{\"cmd\":\"toggle\"}"); }
+        // an explicit pause or play: Android holds a single play/pause key back for about 0.3 s (it waits for a double tap), pause and play it passes on at once
+        public void toggle() { command(model.playing() ? "{\"cmd\":\"pause\"}" : model.state.isEmpty() ? "{\"cmd\":\"toggle\"}" : "{\"cmd\":\"play\"}"); }
         public void stop() { command("{\"cmd\":\"stop\"}"); }
         public void next() { command("{\"cmd\":\"next\"}"); }
         public void previous() { command("{\"cmd\":\"prev\"}"); }
