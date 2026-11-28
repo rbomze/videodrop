@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
         plp.leftMargin = dp(16);
         row.addView(permBtn, plp);
         body.addView(row);
-        permHint = text("Android needs this to let VideoDrop open other apps while it runs in the background. Needed once.", 12, false);
+        permHint = text("", 12, false);
         body.addView(permHint);
 
         body.addView(heading("This TV"));
@@ -225,8 +225,17 @@ public class MainActivity extends Activity {
             reload();
         });
         permBtn.setOnClickListener(v -> {
-            try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
-            catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); status.setTextColor(WARN); }
+            if (!Settings.canDrawOverlays(this)) {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); status.setTextColor(WARN); }
+            } else {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+                catch (Exception e) {
+                    permHint.setText("This TV has no screen for “Notification access”. From a computer: adb shell cmd notification allow_listener "
+                        + getPackageName() + "/" + MediaListenerService.class.getName());
+                    permHint.setVisibility(View.VISIBLE);
+                }
+            }
         });
         updatePermButton();
 
@@ -334,7 +343,13 @@ public class MainActivity extends Activity {
      * then plain grey with a green tick.
      */
     private void updatePermButton() {
-        boolean granted = Settings.canDrawOverlays(this);
+        boolean overlay = Settings.canDrawOverlays(this), listener = Playback.accessGranted(this);
+        boolean granted = overlay && listener;
+        StringBuilder hint = new StringBuilder();
+        if (!overlay) hint.append("Android needs “Display over other apps” to let VideoDrop open other apps while it runs in the background.");
+        if (!listener) hint.append(hint.length() > 0 ? "\n" : "")
+            .append("The phone's remote control needs “Notification access” to show what is playing and to seek. VideoDrop never reads notifications.");
+        permHint.setText(hint);
         permHint.setVisibility(granted ? View.GONE : View.VISIBLE);
         if (granted) {
             SpannableString t = new SpannableString("✔ Permissions");

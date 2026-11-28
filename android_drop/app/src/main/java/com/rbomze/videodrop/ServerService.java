@@ -219,8 +219,22 @@ public class ServerService extends Service {
                 public void write(byte[] b) throws IOException { conn.write(b); }
             }, WS_MAX_MESSAGE);
             DropLog.add(ip + "  ⇄ remote control connected");
+            Thread pusher = null;
             try {
-                ws.sendText("{\"type\":\"hello\",\"app\":\"VideoDrop\",\"protocol\":1}");
+                ws.sendText("{\"type\":\"hello\",\"app\":\"VideoDrop\",\"protocol\":1,\"access\":" + Playback.accessGranted(this) + "}");
+                // what is playing is pushed to the phone as it changes (and every second while playing)
+                pusher = new Thread(() -> {
+                    String last = "";
+                    try {
+                        while (!Thread.currentThread().isInterrupted()) {
+                            Thread.sleep(1000);
+                            String now = Playback.json(this);
+                            if (!now.equals(last) || now.contains("\"state\":\"playing\"")) { ws.sendText(now); last = now; }
+                        }
+                    } catch (InterruptedException | IOException ignored) {}
+                }, "remote-push");
+                pusher.setDaemon(true);
+                pusher.start();
                 long seen = ws.framesReceived();
                 int quiet = 0;
                 while (true) {
@@ -241,6 +255,7 @@ public class ServerService extends Service {
                 ws.close(e.code, e.getMessage());
             } catch (IOException ignored) {
             } finally {
+                if (pusher != null) pusher.interrupt();
                 DropLog.add(ip + "  ⇄ remote control disconnected");
             }
         } finally {
@@ -282,6 +297,9 @@ public class ServerService extends Service {
             switch (cmd) {
                 case "ping": return "{\"type\":\"pong\"}";
                 case "state": return volumeState();
+                case "playback": return Playback.json(this);
+                case "seek": Playback.seek(this, o.optLong("pos", 0)); return Playback.json(this);
+                case "skip": Playback.skip(this, o.optLong("delta", 0)); return Playback.json(this);
                 case "mute": {
                     ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
                     return volumeState();

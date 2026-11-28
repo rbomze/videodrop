@@ -78,6 +78,7 @@ See [Building from source](#building-from-source) below. It needs JDK 21, Gradle
 1. Install `video_drop.apk` on the TV (see [Installation](#installation)).
 2. Open **VideoDrop** on the TV. Set a port and a password, and select **Save & (re)start**, or press Enter on the on-screen keyboard after typing one: the new value is then applied and the server restarts by itself.
 3. Select the orange **Grant background permissions** button next to **Stop** and allow **Display over other apps** for VideoDrop. Android needs this to let a background app open other apps. Once it is granted, the button turns grey with a green tick (**✔ Permissions**).
+   The same button also asks for **Notification access** for VideoDrop, which the phone's remote control needs to show what is playing and to seek (VideoDrop never reads notifications). If your TV hides that screen, enable it from a computer: `adb shell cmd notification allow_listener com.rbomze.videodrop/com.rbomze.videodrop.MediaListenerService`.
 4. Open the **Services** tab: each service shows whether its app is installed or not found.
 5. Give the TV a fixed IP address in your router, or the droppers stop working when it changes.
 
@@ -205,7 +206,12 @@ The same port also speaks WebSocket (over `https://` or `http://`), with the sam
 | `{"cmd":"volume","set":40}` | Volume to 40 percent | the same `volume` answer |
 | `{"cmd":"mute"}` | Toggles mute | the same `volume` answer |
 | `{"cmd":"state"}` | The current volume | the same `volume` answer |
+| `{"cmd":"playback"}` | What is playing now | `{"type":"playback","access":true,"active":true,"app":"ARTE","title":"…","subtitle":"…","state":"playing","pos":123000,"dur":3003680,"canSeek":true}` (times in ms; with `access:false` or `active:false` the other fields are missing) |
+| `{"cmd":"seek","pos":120000}` | Seeks to 2:00 | the `playback` answer |
+| `{"cmd":"skip","delta":-10000}` | Seeks relative to now (here 10 s back) | the `playback` answer |
 | `{"cmd":"ping"}` | Keep-alive | `{"type":"pong"}` |
+
+While a session is open, the TV also **pushes** the `playback` message by itself every second while something plays, and whenever it changes otherwise, so a client can draw a progress bar without asking. `state` is `playing`, `paused`, `buffering`, `stopped` or `other`. Position, title and seeking come from the playing app's media session and need **Notification access** for VideoDrop (see below); without it the hello carries `"access":false` and the media keys and the volume still work.
 
 What a media key does is up to the playing app: for example arte jumps about 15 s forward on `ff` and treats `stop` like `pause`, and `next` does nothing there. `fixed` is true when the TV's volume is fixed (for example with an external amplifier), then the volume commands have no effect.
 
