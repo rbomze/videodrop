@@ -317,8 +317,11 @@ public class ServerService extends Service {
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(pct / 100f * max), AudioManager.FLAG_SHOW_UI);
                     } else {
                         int delta = Math.max(-10, Math.min(10, o.optInt("delta")));
-                        for (int i = 0; i < Math.abs(delta); i++)
-                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, delta > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, i == 0 ? AudioManager.FLAG_SHOW_UI : 0);
+                        // the TV's own volume bar is shown by the LAST step, so that it displays the level we end up at
+                        // (shown by the first one it would stop at the level after one step of the several)
+                        int steps = Math.abs(delta);
+                        for (int i = 0; i < steps; i++)
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, delta > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, i == steps - 1 ? AudioManager.FLAG_SHOW_UI : 0);
                     }
                     return volumeState();
                 }
