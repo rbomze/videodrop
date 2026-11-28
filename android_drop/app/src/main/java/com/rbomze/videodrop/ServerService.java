@@ -2,10 +2,14 @@ package com.rbomze.videodrop;
 
 import android.app.*;
 import android.content.*;
+import android.media.AudioManager;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.*;
+import android.view.KeyEvent;
 import android.widget.Toast;
+import org.json.JSONException;
+import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
 import java.util.*;
@@ -244,15 +248,70 @@ public class ServerService extends Service {
         }
     }
 
-    /** One command from the phone; returns the answer as JSON. */
+    /** The commands that are sent to the playing app as the TV's media keys. */
+    private static final Map<String, Integer> MEDIA_KEYS = new HashMap<>();
+    static {
+        MEDIA_KEYS.put("play", KeyEvent.KEYCODE_MEDIA_PLAY);
+        MEDIA_KEYS.put("pause", KeyEvent.KEYCODE_MEDIA_PAUSE);
+        MEDIA_KEYS.put("toggle", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+        MEDIA_KEYS.put("stop", KeyEvent.KEYCODE_MEDIA_STOP);
+        MEDIA_KEYS.put("next", KeyEvent.KEYCODE_MEDIA_NEXT);
+        MEDIA_KEYS.put("prev", KeyEvent.KEYCODE_MEDIA_PREVIOUS);
+        MEDIA_KEYS.put("ff", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD);
+        MEDIA_KEYS.put("rew", KeyEvent.KEYCODE_MEDIA_REWIND);
+    }
+
+    /**
+     * One command from the phone; returns the answer as JSON.
+     *   play, pause, toggle, stop, next, prev, ff, rew   media keys for the playing app
+     *   volume {delta: -10..10} or {set: 0..100 percent}, mute   the TV's volume; the answer carries the volume
+     *   state   the volume;   ping
+     */
     private String command(String message) {
         try {
-            String cmd = new org.json.JSONObject(message).optString("cmd", "");
-            if (cmd.equals("ping")) return "{\"type\":\"pong\"}";
-            return "{\"type\":\"error\",\"error\":\"unknown command\"}";
-        } catch (org.json.JSONException e) {
+            JSONObject o = new JSONObject(message);
+            String cmd = o.optString("cmd", "");
+            Integer key = MEDIA_KEYS.get(cmd);
+            if (key != null) {
+                long t = SystemClock.uptimeMillis();
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, key, 0));
+                am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, key, 0));
+                return new JSONObject().put("type", "ack").put("cmd", cmd).toString();
+            }
+            switch (cmd) {
+                case "ping": return "{\"type\":\"pong\"}";
+                case "state": return volumeState();
+                case "mute": {
+                    ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
+                    return volumeState();
+                }
+                case "volume": {
+                    AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    if (o.has("set")) {
+                        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                        int pct = Math.max(0, Math.min(100, o.optInt("set")));
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(pct / 100f * max), AudioManager.FLAG_SHOW_UI);
+                    } else {
+                        int delta = Math.max(-10, Math.min(10, o.optInt("delta")));
+                        for (int i = 0; i < Math.abs(delta); i++)
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, delta > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, i == 0 ? AudioManager.FLAG_SHOW_UI : 0);
+                    }
+                    return volumeState();
+                }
+                default: return "{\"type\":\"error\",\"error\":\"unknown command\"}";
+            }
+        } catch (JSONException e) {
             return "{\"type\":\"error\",\"error\":\"bad message\"}";
         }
+    }
+
+    /** The TV's volume as JSON: level out of max, whether it is muted, and whether the TV has a fixed volume (then it cannot be changed). */
+    private String volumeState() throws JSONException {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        return new JSONObject().put("type", "volume")
+            .put("level", am.getStreamVolume(AudioManager.STREAM_MUSIC)).put("max", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+            .put("muted", am.isStreamMute(AudioManager.STREAM_MUSIC)).put("fixed", am.isVolumeFixed()).toString();
     }
 
     /** Finds the service for this link and opens it in that service's app. Returns {HTTP status, body}. */

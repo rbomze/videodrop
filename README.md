@@ -194,6 +194,21 @@ The body is the bare link, in UTF-8, up to 4096 bytes. No escaping is needed.
 
 A `GET` never opens anything: it returns a short static page, so that a browser can open the TV's address once and accept the certificate. `OPTIONS` is answered for browser extensions (CORS).
 
+### Remote control (WebSocket)
+
+The same port also speaks WebSocket (over `https://` or `http://`), with the same password. Open it with a normal WebSocket handshake: `GET /` with `Upgrade: websocket`, `Connection: Upgrade`, `Sec-WebSocket-Key`, `Sec-WebSocket-Version: 13` and the password in the **`X-Token` header** (a wrong password gets `403` and counts towards the block; at most four sessions at once, otherwise `503`). Messages are JSON text; each command gets one answer. The TV sends a hello first (`{"type":"hello","app":"VideoDrop","protocol":1}`) and pings after 20 s of silence, so a client has to answer pings (any WebSocket library does) or it is dropped after about 40 s. Messages are limited to 16 KB.
+
+| Command | What it does | Answer |
+|---|---|---|
+| `{"cmd":"play"}`, `pause`, `toggle`, `stop`, `next`, `prev`, `ff`, `rew` | Sends that media key to the app that is playing | `{"type":"ack","cmd":"…"}` |
+| `{"cmd":"volume","delta":1}` | Volume up (or `-1` down), up to 10 steps | `{"type":"volume","level":n,"max":100,"muted":false,"fixed":false}` |
+| `{"cmd":"volume","set":40}` | Volume to 40 percent | the same `volume` answer |
+| `{"cmd":"mute"}` | Toggles mute | the same `volume` answer |
+| `{"cmd":"state"}` | The current volume | the same `volume` answer |
+| `{"cmd":"ping"}` | Keep-alive | `{"type":"pong"}` |
+
+What a media key does is up to the playing app: for example arte jumps about 15 s forward on `ff` and treats `stop` like `pause`, and `next` does nothing there. `fixed` is true when the TV's volume is fixed (for example with an external amplifier), then the volume commands have no effect.
+
 `-k` is needed because the certificate is self-signed. Use plain `http://` to skip TLS entirely, at the cost of sending the password in clear text on your network.
 
 ## Security notes
