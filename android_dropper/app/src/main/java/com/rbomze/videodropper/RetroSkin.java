@@ -23,9 +23,13 @@ final class RetroSkin extends RemoteSkin {
     private TextView app, title, sub, annPlay, annPause, annMute, annLink;
     private ImageButton play, prev, next, stop, volUp, volDown, mute;
     private Button back, fwd;
+    private ImageButton clip;
+    private LampView lamp;
     private boolean dragging, volDragging;
     private RemoteModel last = new RemoteModel();
     private android.os.Handler ui;
+
+    @Override boolean hasLamp() { return true; }
 
     @Override String label() { return "Retro (LED)"; }
 
@@ -42,7 +46,12 @@ final class RetroSkin extends RemoteSkin {
         // the model label, like on a real remote
         TextView model = mono("VIDEODROP   VD-1000", 11, 0xFF8A8A99);
         model.setLetterSpacing(0.2f);
-        body.addView(model);
+        LinearLayout top = new LinearLayout(ctx);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(model, new LinearLayout.LayoutParams(0, -2, 1f));
+        lamp = new LampView(ctx); // the connection, as an LED lamp
+        top.addView(lamp, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        body.addView(top);
 
         // stripes of the 80s
         LinearLayout stripes = new LinearLayout(ctx);
@@ -137,6 +146,22 @@ final class RetroSkin extends RemoteSkin {
         body.addView(vrow, new LinearLayout.LayoutParams(-1, -2));
         volDown = iconKey(R.drawable.ic_vol_down, false); mute = iconKey(R.drawable.ic_mute, false); volUp = iconKey(R.drawable.ic_vol_up, false);
         addKeys(body, 8, 56, volDown, mute, volUp);
+        // send the link on the clipboard: one red key over the full width
+        clip = new ImageButton(ctx);
+        clip.setImageResource(R.drawable.ic_clipboard);
+        clip.setColorFilter(0xFFFFFFFF);
+        clip.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        StateListDrawable cb = new StateListDrawable();
+        cb.addState(new int[]{android.R.attr.state_pressed}, neon(0xFFFF7A7A, 0xFFFFB0B0, 0xFFFFFFFF));
+        cb.addState(new int[]{}, neon(0xCCD01818, RED, 0xFFFF8A7A));
+        clip.setBackground(cb);
+        clip.setPadding(dp(12), dp(12), dp(12), dp(12));
+        clip.setStateListAnimator(null);
+        clip.setContentDescription("Send link from clipboard");
+        key(clip, a::clipboard);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(56));
+        cl.topMargin = dp(18);
+        body.addView(clip, cl);
         hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1)); key(mute, a::mute);
         return body;
     }
@@ -148,6 +173,8 @@ final class RetroSkin extends RemoteSkin {
         annPause.setTextColor(m.active && "paused".equals(m.state) ? RED : DIM);
         annMute.setTextColor(m.muted ? RED : DIM);
         annLink.setTextColor(ok ? ORANGE : DIM);
+        lamp.setState(m.link);
+        clip.setEnabled(m.configured); clip.setAlpha(m.configured ? 1f : 0.4f);
         app.setText(m.active ? m.app.toUpperCase(Locale.ROOT) : "");
         title.setText(m.active ? m.title.toUpperCase(Locale.ROOT) : ok && m.access ? "NOTHING PLAYING" : ok ? "" : "NO LINK");
         title.setSelected(true);

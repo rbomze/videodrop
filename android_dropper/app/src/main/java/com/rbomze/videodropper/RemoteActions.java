@@ -16,4 +16,6 @@ interface RemoteActions {
     /** The volume as a percentage. */
     void volumeSet(int percent);
     void mute();
+    /** Sends the link on the clipboard to the TV. */
+    void clipboard();
 }

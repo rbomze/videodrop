@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
     private RemoteClient.State connState = RemoteClient.State.CONNECTING;
     private String connDetail = "";
     private TextView rStatus, rHint, rSetup;
-    private Button rClip, rOpenConfig;
+    private Button rOpenConfig;
     private FrameLayout skinHost;
     private View rControls;
     private RemoteSkin skin;
@@ -348,12 +348,6 @@ public class MainActivity extends Activity {
         skinHost = new FrameLayout(this);
         c.addView(skinHost, new LinearLayout.LayoutParams(-1, -2));
 
-        // a link from the clipboard: just a button
-        rClip = button("Send link from clipboard");
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-        cl.topMargin = dp(20);
-        c.addView(rClip, cl);
-        rClip.setOnClickListener(x -> sendClipboard());
         r.addView(c);
 
         applySkin(p.getString("skin", RemoteSkin.DEFAULT));
@@ -386,6 +380,7 @@ public class MainActivity extends Activity {
         public void volume(int delta) { command("{\"cmd\":\"volume\",\"delta\":" + delta + "}"); }
         public void volumeSet(int percent) { command("{\"cmd\":\"volume\",\"set\":" + percent + "}"); }
         public void mute() { command("{\"cmd\":\"mute\"}"); }
+        public void clipboard() { sendClipboard(); }
     };
 
     private void startRemote() {
@@ -460,9 +455,12 @@ public class MainActivity extends Activity {
         boolean unset = connState == RemoteClient.State.STOPPED_CONFIG && !configured();
         boolean ok = connState == RemoteClient.State.CONNECTED;
         model.connected = ok;
+        model.configured = configured();
+        model.link = ok ? 1 : connState == RemoteClient.State.CONNECTING || connState == RemoteClient.State.RETRYING ? 2 : 0;
         rSetup.setVisibility(unset ? View.VISIBLE : View.GONE);
         rOpenConfig.setVisibility(unset || connState == RemoteClient.State.STOPPED_CERT || connState == RemoteClient.State.STOPPED_AUTH ? View.VISIBLE : View.GONE);
         rControls.setVisibility(unset ? View.GONE : View.VISIBLE);
+        rStatus.setVisibility(ok && skin != null && skin.hasLamp() ? View.GONE : View.VISIBLE); // the lamp says it
         switch (connState) {
             case CONNECTED: rStatus.setText("● Connected"); rStatus.setTextColor(0xFF6BE08A); break;
             case CONNECTING: rStatus.setText("Connecting to the TV…"); rStatus.setTextColor(0xFFAAAAAA); break;
@@ -473,7 +471,6 @@ public class MainActivity extends Activity {
         rHint.setVisibility(rHint.getText().length() == 0 ? View.GONE : View.VISIBLE);
 
         if (skin != null) skin.render(model);
-        rClip.setEnabled(configured());
     }
 
     // the phone's volume buttons control the TV's volume while the Remote tab is open

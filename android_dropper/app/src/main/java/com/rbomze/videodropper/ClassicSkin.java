@@ -21,6 +21,7 @@ final class ClassicSkin extends RemoteSkin {
     private SeekBar seek, volBar;
     private ImageButton play, prev, next, stop, volDown, volUp, mute;
     private Button back, fwd;
+    private ImageButton clip;
     private boolean dragging, volDragging;
     private android.os.Handler ui;
 
@@ -29,7 +30,10 @@ final class ClassicSkin extends RemoteSkin {
     @Override View build(Context context, RemoteActions a) {
         ctx = context;
         ui = new android.os.Handler(android.os.Looper.getMainLooper());
+        LinearLayout whole = new LinearLayout(ctx);
+        whole.setOrientation(LinearLayout.VERTICAL);
         LinearLayout body = new LinearLayout(ctx);
+        whole.addView(body, new LinearLayout.LayoutParams(-1, -2));
         body.setOrientation(LinearLayout.VERTICAL);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
         body.setPadding(dp(16), dp(16), dp(16), dp(22));
@@ -124,7 +128,23 @@ final class ClassicSkin extends RemoteSkin {
             public void onStartTrackingTouch(SeekBar sb) { volDragging = true; }
             public void onStopTrackingTouch(SeekBar sb) { volDragging = false; a.volumeSet(Math.round(sb.getProgress() * 100f / Math.max(1, sb.getMax()))); }
         });
-        return body;
+        // send the link on the clipboard: a red key with an icon, full width
+        clip = new ImageButton(ctx);
+        clip.setImageResource(R.drawable.ic_clipboard);
+        clip.setColorFilter(0xFFFFFFFF);
+        clip.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        StateListDrawable cb = new StateListDrawable();
+        cb.addState(new int[]{android.R.attr.state_pressed}, shape(ACCENT_DOWN, false, 18));
+        cb.addState(new int[]{}, shape(ACCENT_KEY, false, 18));
+        clip.setBackground(cb);
+        clip.setPadding(dp(12), dp(12), dp(12), dp(12));
+        clip.setStateListAnimator(null);
+        clip.setContentDescription("Send link from clipboard");
+        key(clip, a::clipboard);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, dp(60));
+        cl.topMargin = dp(16);
+        whole.addView(clip, cl);
+        return whole;
     }
 
     @Override void render(RemoteModel m) {
@@ -136,6 +156,7 @@ final class ClassicSkin extends RemoteSkin {
         seek.setEnabled(ok && m.active && m.canSeek && m.dur > 0);
         seek.setMax((int) Math.max(1, m.dur));
         total.setText(m.active && m.dur > 0 ? RemoteModel.time(m.dur) : "–:––");
+        clip.setEnabled(m.configured); clip.setAlpha(m.configured ? 1f : 0.4f);
         if (!m.active) { seek.setProgress(0); elapsed.setText("0:00"); } else tick(m);
         play.setImageResource(m.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
         for (View b : new View[]{prev, back, play, fwd, next, stop, volDown, volUp, mute, volBar}) { b.setEnabled(ok); b.setAlpha(ok ? 1f : 0.4f); }
