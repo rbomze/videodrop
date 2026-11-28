@@ -214,9 +214,9 @@ The same port also speaks WebSocket (over `https://` or `http://`), with the sam
 | `{"cmd":"skip","delta":-10000}` | Seeks relative to now (here 10 s back) | the `playback` answer |
 | `{"cmd":"ping"}` | Keep-alive | `{"type":"pong"}` |
 
-While a session is open, the TV also **pushes** the `playback` message by itself every second while something plays, and whenever it changes otherwise, so a client can draw a progress bar without asking. `state` is `playing`, `paused`, `buffering`, `stopped` or `other`. Position, title and seeking come from the playing app's media session and need **Notification access** for VideoDrop (see below); without it the hello carries `"access":false` and the media keys and the volume still work.
+While a session is open, the TV also **pushes** the `volume` message whenever the volume changes (also when it is changed with the TV's own remote), and the `playback` message by itself every second while something plays, and whenever it changes otherwise, so a client can draw a progress bar without asking. `state` is `playing`, `paused`, `buffering`, `stopped` or `other`. Position, title and seeking come from the playing app's media session and need **Notification access** for VideoDrop (see below); without it the hello carries `"access":false` and the media keys and the volume still work.
 
-What a media key does is up to the playing app: for example arte jumps about 15 s forward on `ff` and treats `stop` like `pause`, and `next` does nothing there. `fixed` is true when the TV's volume is fixed (for example with an external amplifier), then the volume commands have no effect.
+What a media key does is up to the playing app: for example arte jumps about 15 s forward on `ff` and treats `stop` like `pause`, and `next` does nothing there. While muted, `level` is the level from before the mute (Android itself reports 0 then). `fixed` is true when the TV's volume is fixed (for example with an external amplifier), then the volume commands have no effect.
 
 `-k` is needed because the certificate is self-signed. Use plain `http://` to skip TLS entirely, at the cost of sending the password in clear text on your network.
 

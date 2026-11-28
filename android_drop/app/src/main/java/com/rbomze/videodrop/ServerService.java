@@ -224,12 +224,16 @@ public class ServerService extends Service {
                 ws.sendText("{\"type\":\"hello\",\"app\":\"VideoDrop\",\"protocol\":1,\"access\":" + Playback.accessGranted(this) + "}");
                 // what is playing is pushed to the phone as it changes (and every second while playing)
                 pusher = new Thread(() -> {
-                    String last = "";
+                    String last = "", lastVolume = "";
                     try {
                         while (!Thread.currentThread().isInterrupted()) {
                             Thread.sleep(1000);
                             String now = Playback.json(this);
                             if (!now.equals(last) || now.contains("\"state\":\"playing\"")) { ws.sendText(now); last = now; }
+                            try {
+                                String vol = volumeState();
+                                if (!vol.equals(lastVolume)) { ws.sendText(vol); lastVolume = vol; }
+                            } catch (JSONException ignored) {}
                         }
                     } catch (InterruptedException | IOException ignored) {}
                 }, "remote-push");
@@ -301,6 +305,7 @@ public class ServerService extends Service {
                 case "seek": Playback.seek(this, o.optLong("pos", 0)); return Playback.json(this);
                 case "skip": Playback.skip(this, o.optLong("delta", 0)); return Playback.json(this);
                 case "mute": {
+                    volumeState(); // remembers the current level before the mute hides it
                     ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
                     return volumeState();
                 }
@@ -324,12 +329,21 @@ public class ServerService extends Service {
         }
     }
 
-    /** The TV's volume as JSON: level out of max, whether it is muted, and whether the TV has a fixed volume (then it cannot be changed). */
+    /** The last volume level seen while not muted: Android reports 0 for a muted stream, but the level is still there. */
+    private volatile int lastLevel;
+
+    /**
+     * The TV's volume as JSON: level out of max, whether it is muted, and whether the TV has a fixed volume (then it
+     * cannot be changed). While muted, the level is the one from before the mute, not Android's 0.
+     */
     private String volumeState() throws JSONException {
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        boolean muted = am.isStreamMute(AudioManager.STREAM_MUSIC);
+        int level = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (!muted) lastLevel = level; else level = lastLevel;
         return new JSONObject().put("type", "volume")
-            .put("level", am.getStreamVolume(AudioManager.STREAM_MUSIC)).put("max", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
-            .put("muted", am.isStreamMute(AudioManager.STREAM_MUSIC)).put("fixed", am.isVolumeFixed()).toString();
+            .put("level", level).put("max", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+            .put("muted", muted).put("fixed", am.isVolumeFixed()).toString();
     }
 
     /** Finds the service for this link and opens it in that service's app. Returns {HTTP status, body}. */
