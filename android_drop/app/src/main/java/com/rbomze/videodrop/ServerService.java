@@ -222,20 +222,49 @@ public class ServerService extends Service {
             Thread pusher = null;
             try {
                 ws.sendText("{\"type\":\"hello\",\"app\":\"VideoDrop\",\"protocol\":1,\"access\":" + Playback.accessGranted(this) + "}");
-                // what is playing is pushed to the phone as it changes (and every second while playing)
+                // What is playing and the volume are pushed to the phone when they change, and only then: the media sessions and the
+                // system tell us (ChangeWatcher), there is no timer. While it plays nothing is sent: the phone runs the clock itself and
+                // only needs to hear about a jump of the position (a seek), which the session reports as a change too.
+                final Object signal = new Object();
+                final boolean[] dirty = {false};
+                final ChangeWatcher watcher = new ChangeWatcher(this, () -> { synchronized (signal) { dirty[0] = true; signal.notifyAll(); } });
+                watcher.start();
                 pusher = new Thread(() -> {
-                    String last = "", lastVolume = "";
+                    String lastKey = "", lastVolume = "";
+                    long sentPos = -1, sentAt = 0;
+                    boolean wasPlaying = false;
                     try {
+                        try { // what the phone is going to ask for anyway: remember it, send nothing
+                            JSONObject o = new JSONObject(Playback.json(this));
+                            sentPos = o.optLong("pos", -1); sentAt = android.os.SystemClock.elapsedRealtime();
+                            wasPlaying = "playing".equals(o.optString("state")); o.remove("pos"); lastKey = o.toString();
+                            lastVolume = volumeState();
+                        } catch (JSONException ignored) {}
                         while (!Thread.currentThread().isInterrupted()) {
-                            Thread.sleep(1000);
-                            String now = Playback.json(this);
-                            if (!now.equals(last) || now.contains("\"state\":\"playing\"")) { ws.sendText(now); last = now; }
+                            synchronized (signal) {
+                                // the 60 s is only a safety net (an app that does not report, access granted later): it checks, it does not send by itself
+                                if (!dirty[0]) signal.wait(60000);
+                                dirty[0] = false;
+                            }
+                            watcher.refresh();
+                            Thread.sleep(30); // a change usually comes as several callbacks at once: look once
+                            synchronized (signal) { dirty[0] = false; }
                             try {
+                                String now = Playback.json(this);
+                                JSONObject o = new JSONObject(now);
+                                long pos = o.optLong("pos", -1);
+                                o.remove("pos");
+                                String sig = o.toString();
+                                long clock = android.os.SystemClock.elapsedRealtime();
+                                long expected = wasPlaying ? sentPos + (clock - sentAt) : sentPos; // where the phone's clock is now
+                                boolean jumped = pos >= 0 && sentPos >= 0 && Math.abs(pos - expected) > 1500;
+                                if (!sig.equals(lastKey) || jumped) { ws.sendText(now); lastKey = sig; sentPos = pos; sentAt = clock; wasPlaying = "playing".equals(o.optString("state")); }
                                 String vol = volumeState();
                                 if (!vol.equals(lastVolume)) { ws.sendText(vol); lastVolume = vol; }
                             } catch (JSONException ignored) {}
                         }
-                    } catch (InterruptedException | IOException ignored) {}
+                    } catch (InterruptedException | IOException ignored) {
+                    } finally { watcher.stop(); }
                 }, "remote-push");
                 pusher.setDaemon(true);
                 pusher.start();
