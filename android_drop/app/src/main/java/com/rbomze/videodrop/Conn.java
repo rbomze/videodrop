@@ -9,6 +9,8 @@ interface Conn {
     String readLine() throws IOException;
     /** Reads exactly n body bytes (as ISO-8859-1 chars, i.e. one char per byte). */
     String readBody(int n) throws IOException;
+    /** One byte, or -1 at the end of the connection (used for WebSocket frames). */
+    int read() throws IOException;
     void write(byte[] b) throws IOException;
     void close();
 
@@ -18,6 +20,7 @@ interface Conn {
         public String readLine() throws IOException { return Conn.line(this::readByte); }
         public String readBody(int n) throws IOException { return Conn.body(this::readByte, n); }
         private int readByte() throws IOException { return in.read(); }
+        public int read() throws IOException { return in.read(); }
         public void write(byte[] b) throws IOException { o.write(b); o.flush(); }
         public void close() {}
     }
@@ -120,6 +123,7 @@ interface Conn {
 
         public String readLine() throws IOException { return Conn.line(this::readByte); }
         public String readBody(int n) throws IOException { return Conn.body(this::readByte, n); }
+        public int read() throws IOException { return readByte(); }
 
         public void write(byte[] b) throws IOException {
             ByteBuffer src = ByteBuffer.wrap(b);

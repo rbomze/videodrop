@@ -31,6 +31,10 @@ public class ServerService extends Service {
     private volatile List<VideoService> services = new ArrayList<>();
     private volatile List<String> stripParams = new ArrayList<>();
 
+    // the remote control connections (WebSocket on the same port)
+    static final int WS_MAX_CONNECTIONS = 4, WS_IDLE_MS = 20_000, WS_MAX_MESSAGE = 16 * 1024;
+    private final Set<Socket> remotes = Collections.synchronizedSet(new HashSet<>());
+
     @Override public int onStartCommand(Intent i, int flags, int id) {
         prefs = getSharedPreferences("cfg", MODE_PRIVATE);
         int port = prefs.getInt("port", 8765);
@@ -134,26 +138,20 @@ public class ServerService extends Service {
                 conn.close();
                 return;
             }
+            Map<String, String> hdr = readHeaders(conn);
             if (method.equals("GET") && parts.length >= 2) {
+                if ("websocket".equalsIgnoreCase(hdr.get("upgrade"))) { remote(sock, conn, ip, hdr); return; }
                 // Never a drop. A static page, so that a browser can open the address once and accept the certificate.
                 if (parts[1].startsWith("/favicon")) { code = 404; body = ""; }
                 else { code = 200; ctype = "text/html; charset=utf-8"; body = TEST_PAGE; }
             } else if (method.equals("POST")) {
                 // the link is the request body (no escaping needed), the password is in the X-Token header
-                int len = 0; String t = null; String h;
-                while ((h = conn.readLine()) != null && !h.isEmpty()) {
-                    String lh = h.toLowerCase(Locale.ROOT);
-                    if (lh.startsWith("x-token:")) t = h.substring(8).trim();
-                    else if (lh.startsWith("content-length:")) {
-                        try { len = Integer.parseInt(h.substring(15).trim()); } catch (NumberFormatException ignored) {}
-                    }
-                }
+                int len = 0;
+                try { len = Integer.parseInt(hdr.getOrDefault("content-length", "0")); } catch (NumberFormatException ignored) {}
                 String url = new String(conn.readBody(Math.max(0, Math.min(len, 4096))).getBytes("ISO-8859-1"), "UTF-8").trim();
-                if (!token.equals(t)) {
+                if (!token.equals(hdr.get("x-token"))) {
                     code = 403; body = "bad password";
-                    boolean blocked = recordFailure(ip);
-                    DropLog.add(ip + "  ✗ wrong password" + (blocked ? " – blocked for 4 min" : ""));
-                    toast("VideoDrop: rejected request from " + ip);
+                    wrongPassword(ip);
                 } else if (TEST_URL.equals(url)) {
                     // connection/password/certificate check: never opens anything
                     code = 200; body = "ok";
@@ -163,13 +161,98 @@ public class ServerService extends Service {
                     code = Integer.parseInt(r[0]); body = r[1];
                 }
             }
-            String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 405 ? "Method Not Allowed" : "Error";
-            byte[] payload = body.getBytes("UTF-8");
-            conn.write(("HTTP/1.1 " + code + " " + status + "\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: " + ctype
-                + "\r\nContent-Length: " + payload.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-            if (payload.length > 0) conn.write(payload);
+            respond(conn, code, ctype, body);
             conn.close();
         } catch (IOException ignored) {}
+    }
+
+    /** The request headers (names in lower case), up to a blank line. */
+    private static Map<String, String> readHeaders(Conn conn) throws IOException {
+        Map<String, String> h = new HashMap<>();
+        String line;
+        while (h.size() < 64 && (line = conn.readLine()) != null && !line.isEmpty()) {
+            int colon = line.indexOf(':');
+            if (colon > 0) h.put(line.substring(0, colon).trim().toLowerCase(Locale.ROOT), line.substring(colon + 1).trim());
+        }
+        return h;
+    }
+
+    private static void respond(Conn conn, int code, String ctype, String body) throws IOException {
+        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 404 ? "Not Found"
+            : code == 405 ? "Method Not Allowed" : code == 503 ? "Service Unavailable" : "Error";
+        byte[] payload = body.getBytes("UTF-8");
+        conn.write(("HTTP/1.1 " + code + " " + status + "\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: " + ctype
+            + "\r\nContent-Length: " + payload.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+        if (payload.length > 0) conn.write(payload);
+    }
+
+    /** A wrong password: counts towards the block, is logged and shown. */
+    private void wrongPassword(String ip) {
+        boolean blocked = recordFailure(ip);
+        DropLog.add(ip + "  ✗ wrong password" + (blocked ? " – blocked for 4 min" : ""));
+        toast("VideoDrop: rejected request from " + ip);
+    }
+
+    /**
+     * A remote control session: the connection is upgraded to a WebSocket (same port, same password in the
+     * X-Token header). The phone sends commands as JSON text messages; the TV answers.
+     */
+    private void remote(Socket sock, Conn conn, String ip, Map<String, String> h) throws IOException {
+        String key = h.get("sec-websocket-key");
+        boolean valid = h.getOrDefault("connection", "").toLowerCase(Locale.ROOT).contains("upgrade")
+            && "13".equals(h.get("sec-websocket-version")) && key != null && key.length() == 24;
+        if (!valid) { respond(conn, 400, "text/plain", "bad websocket request"); conn.close(); return; }
+        if (!token.equals(h.get("x-token"))) { wrongPassword(ip); respond(conn, 403, "text/plain", "bad password"); conn.close(); return; }
+        if (remotes.size() >= WS_MAX_CONNECTIONS) { respond(conn, 503, "text/plain", "too many connections"); conn.close(); return; }
+
+        remotes.add(sock);
+        try {
+            conn.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
+                + WebSocket.acceptKey(key) + "\r\n\r\n").getBytes("UTF-8"));
+            sock.setSoTimeout(WS_IDLE_MS);
+            WebSocket ws = new WebSocket(new WebSocket.Io() {
+                public int read() throws IOException { return conn.read(); }
+                public void write(byte[] b) throws IOException { conn.write(b); }
+            }, WS_MAX_MESSAGE);
+            DropLog.add(ip + "  ⇄ remote control connected");
+            try {
+                ws.sendText("{\"type\":\"hello\",\"app\":\"VideoDrop\",\"protocol\":1}");
+                long seen = ws.framesReceived();
+                int quiet = 0;
+                while (true) {
+                    String msg;
+                    try { msg = ws.readText(); }
+                    catch (WebSocket.IdleException e) {
+                        // silence for a whole timeout: ask once; if even that gets no answer, the phone is gone
+                        if (ws.framesReceived() != seen) { quiet = 0; seen = ws.framesReceived(); }
+                        if (++quiet >= 2) { ws.close(1001, "no answer"); break; }
+                        ws.sendPing();
+                        continue;
+                    }
+                    if (msg == null) break; // the phone closed the connection
+                    quiet = 0; seen = ws.framesReceived();
+                    ws.sendText(command(msg));
+                }
+            } catch (WebSocket.ProtocolException e) {
+                ws.close(e.code, e.getMessage());
+            } catch (IOException ignored) {
+            } finally {
+                DropLog.add(ip + "  ⇄ remote control disconnected");
+            }
+        } finally {
+            remotes.remove(sock);
+        }
+    }
+
+    /** One command from the phone; returns the answer as JSON. */
+    private String command(String message) {
+        try {
+            String cmd = new org.json.JSONObject(message).optString("cmd", "");
+            if (cmd.equals("ping")) return "{\"type\":\"pong\"}";
+            return "{\"type\":\"error\",\"error\":\"unknown command\"}";
+        } catch (org.json.JSONException e) {
+            return "{\"type\":\"error\",\"error\":\"bad message\"}";
+        }
     }
 
     /** Finds the service for this link and opens it in that service's app. Returns {HTTP status, body}. */
@@ -210,6 +293,7 @@ public class ServerService extends Service {
 
     private void stopServer() {
         try { if (server != null) server.close(); } catch (IOException ignored) {}
+        synchronized (remotes) { for (Socket r : remotes) try { r.close(); } catch (IOException ignored) {} }
     }
 
     @Override public void onDestroy() { stopServer(); super.onDestroy(); }
