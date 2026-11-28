@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     private TextView status, addrView, nameView, certView, logView;
     private static final String PHONE_APP_URL = "https://github.com/rbomze/videodrop/releases/latest/download/video_dropper.apk";
     private ImageView qrView, appQrView;
-    private Button permBtn;
+    private Button permBtn, listenerBtn;   // "Display over other apps" and "Notification access"
     private TextView permHint;
     private static String cachedIp, cachedName; // reverse-DNS name of this TV, looked up once per address
     // service tab
@@ -149,6 +149,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
         plp.leftMargin = dp(16);
         row.addView(permBtn, plp);
+        listenerBtn = button("");
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+        llp.leftMargin = dp(16);
+        row.addView(listenerBtn, llp);
         body.addView(row);
         permHint = text("", 12, false);
         body.addView(permHint);
@@ -225,16 +229,15 @@ public class MainActivity extends Activity {
             reload();
         });
         permBtn.setOnClickListener(v -> {
-            if (!Settings.canDrawOverlays(this)) {
-                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
-                catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); status.setTextColor(WARN); }
-            } else {
-                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
-                catch (Exception e) {
-                    permHint.setText("This TV has no screen for “Notification access”. From a computer: adb shell cmd notification allow_listener "
-                        + getPackageName() + "/" + MediaListenerService.class.getName());
-                    permHint.setVisibility(View.VISIBLE);
-                }
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { status.setText("Enable “Display over other apps” for VideoDrop in system settings"); status.setTextColor(WARN); }
+        });
+        listenerBtn.setOnClickListener(v -> {
+            try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+            catch (Exception e) {
+                permHint.setText("This TV has no screen for “Notification access”. From a computer: adb shell cmd notification allow_listener "
+                    + getPackageName() + "/" + MediaListenerService.class.getName());
+                permHint.setVisibility(View.VISIBLE);
             }
         });
         updatePermButton();
@@ -338,30 +341,34 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * The button for the one permission VideoDrop needs ("Display over other apps", so that it may open other
-     * apps from the background): a normal button, orange with a black cross until it is granted,
-     * then plain grey with a green tick.
+     * The two permissions VideoDrop asks for, one button each: "Display over other apps" (to open other apps from the
+     * background) and "Notification access" (so that the phone's remote control can see what is playing and seek).
+     * A normal button: orange with a black cross until it is granted, then grey with a green tick.
      */
     private void updatePermButton() {
         boolean overlay = Settings.canDrawOverlays(this), listener = Playback.accessGranted(this);
-        boolean granted = overlay && listener;
+        styleButton(permBtn, overlay, "Permissions", "Grant background permissions");
+        styleButton(listenerBtn, listener, "Remote access", "Grant remote access");
         StringBuilder hint = new StringBuilder();
-        if (!overlay) hint.append("Android needs “Display over other apps” to let VideoDrop open other apps while it runs in the background.");
+        if (!overlay) hint.append("Background permissions: Android needs “Display over other apps” to let VideoDrop open other apps while it runs in the background.");
         if (!listener) hint.append(hint.length() > 0 ? "\n" : "")
-            .append("The phone's remote control needs “Notification access” to show what is playing and to seek. VideoDrop never reads notifications.");
+            .append("Remote access: the phone's remote control needs “Notification access” to show what is playing and to seek. VideoDrop never reads notifications.");
         permHint.setText(hint);
-        permHint.setVisibility(granted ? View.GONE : View.VISIBLE);
+        permHint.setVisibility(hint.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void styleButton(Button b, boolean granted, String grantedText, String missingText) {
         if (granted) {
-            SpannableString t = new SpannableString("✔ Permissions");
+            SpannableString t = new SpannableString("✔ " + grantedText);
             t.setSpan(new ForegroundColorSpan(GOOD), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            permBtn.setText(t);
-            permBtn.setTextColor(0xFFFFFFFF);
+            b.setText(t);
+            b.setTextColor(0xFFFFFFFF);
             // nothing else to do: a new button already has the same grey as the other buttons
         } else {
-            permBtn.setText("✖ Grant background permissions");
-            permBtn.setTextColor(0xFF000000);
+            b.setText("✖ " + missingText);
+            b.setTextColor(0xFF000000);
             // the normal button shape, tinted orange (a lighter orange while the D-pad has it selected)
-            permBtn.setBackgroundTintList(new android.content.res.ColorStateList(
+            b.setBackgroundTintList(new android.content.res.ColorStateList(
                 new int[][]{{android.R.attr.state_focused}, {}}, new int[]{0xFFFFC266, 0xFFFF9800}));
         }
     }

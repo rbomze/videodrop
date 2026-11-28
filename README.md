@@ -77,8 +77,9 @@ See [Building from source](#building-from-source) below. It needs JDK 21, Gradle
 
 1. Install `video_drop.apk` on the TV (see [Installation](#installation)).
 2. Open **VideoDrop** on the TV. Set a port and a password, and select **Save & (re)start**, or press Enter on the on-screen keyboard after typing one: the new value is then applied and the server restarts by itself.
-3. Select the orange **Grant background permissions** button next to **Stop** and allow **Display over other apps** for VideoDrop. Android needs this to let a background app open other apps. Once it is granted, the button turns grey with a green tick (**✔ Permissions**).
-   The same button also asks for **Notification access** for VideoDrop, which the phone's remote control needs to show what is playing and to seek (VideoDrop never reads notifications). If your TV hides that screen, enable it from a computer: `adb shell cmd notification allow_listener com.rbomze.videodrop/com.rbomze.videodrop.MediaListenerService`.
+3. Two buttons to the right of **Stop** show the permissions VideoDrop asks for. Each is orange with a black cross until it is granted, then grey with a green tick; pressing one opens Android's settings screen for it.
+   - **Grant background permissions** (then **✔ Permissions**): allow **Display over other apps**. Android needs this to let a background app open other apps.
+   - **Grant remote access** (then **✔ Remote access**): allow **Notification access**. The phone's remote control needs this to show what is playing and to seek (VideoDrop never reads notifications). If your TV hides that screen, enable it from a computer: `adb shell cmd notification allow_listener com.rbomze.videodrop/com.rbomze.videodrop.MediaListenerService`.
 4. Open the **Services** tab: each service shows whether its app is installed or not found.
 5. Give the TV a fixed IP address in your router, or the droppers stop working when it changes.
 
