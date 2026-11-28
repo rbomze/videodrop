@@ -23,8 +23,16 @@ public class TlsSupport {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         if (ks.containsAlias(ALIAS)) {
-            try { ((X509Certificate) ks.getCertificate(ALIAS)).checkValidity(); return; }
-            catch (Exception expired) { ks.deleteEntry(ALIAS); ctx = null; }
+            // The key is only thrown away when the certificate has really expired (or is missing). It is never
+            // deleted because of a read error or because the TV's clock is not set yet after a boot: the phones
+            // pin this certificate, so a new one means scanning the QR code again.
+            X509Certificate cert = (X509Certificate) ks.getCertificate(ALIAS);
+            if (cert != null) {
+                try { cert.checkValidity(); return; }
+                catch (java.security.cert.CertificateNotYetValidException clockNotSet) { return; }
+                catch (java.security.cert.CertificateExpiredException expired) { /* make a new one below */ }
+            }
+            ks.deleteEntry(ALIAS); ctx = null;
         }
         long now = System.currentTimeMillis();
         KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
