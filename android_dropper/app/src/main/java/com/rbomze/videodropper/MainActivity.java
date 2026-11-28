@@ -44,16 +44,14 @@ public class MainActivity extends Activity {
     private RemoteClient remote;
     private RemoteClient.State connState = RemoteClient.State.CONNECTING;
     private String connDetail = "";
-    private TextView rStatus, rHint, rApp, rTitle, rSub, rElapsed, rTotal, rVolText, rSetup;
-    private SeekBar rSeek, rVol;
-    private ImageButton rPlay, rPrev, rNext, rStop, rVolDown, rVolUp, rMute;
-    private Button rBack, rFwd, rClip, rOpenConfig;
+    private TextView rStatus, rHint, rSetup;
+    private Button rClip, rOpenConfig;
+    private FrameLayout skinHost;
     private View rControls;
-    private boolean pAccess = true, pActive, pCanSeek, dragging;
-    private String pApp = "", pTitle = "", pSub = "", pState = "";
-    private long pPos, pDur, pStamp, ignorePushUntil;
-    private int vLevel, vMax = 100;
-    private boolean vMuted, volDragging;
+    private RemoteSkin skin;
+    private String skinId;
+    private final RemoteModel model = new RemoteModel();
+    private long ignorePushUntil;
     private final Runnable tick = new Runnable() {
         @Override public void run() { updateProgress(); if (resumed && tab == TAB_REMOTE) ui.postDelayed(this, 250); }
     };
@@ -111,6 +109,27 @@ public class MainActivity extends Activity {
         l.addView(test);
         result = text("", 14, true);
         l.addView(result);
+
+        l.addView(heading("Remote skin"));
+        l.addView(text("The look of the Remote tab.", 12, false));
+        Spinner skins = new Spinner(this);
+        String[] labels = new String[RemoteSkin.IDS.length];
+        for (int k = 0; k < labels.length; k++) labels[k] = RemoteSkin.create(RemoteSkin.IDS[k]).label();
+        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        skins.setAdapter(ad);
+        String cur = p.getString("skin", RemoteSkin.DEFAULT);
+        for (int k = 0; k < RemoteSkin.IDS.length; k++) if (RemoteSkin.IDS[k].equals(cur)) skins.setSelection(k);
+        skins.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
+                String sel = RemoteSkin.IDS[pos];
+                if (sel.equals(skinId)) return;
+                p.edit().putString("skin", sel).apply();
+                applySkin(sel);
+            }
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        l.addView(skins);
 
         configScroll = new ScrollView(this);
         configScroll.addView(l);
@@ -303,9 +322,6 @@ public class MainActivity extends Activity {
 
     // ---- remote control ----
 
-    // colours of the remote
-    private static final int PANEL = 0xFF262A3F, SCREEN = 0xFF14161F, KEY = 0xFF353B57, KEY_DOWN = 0xFF5560A0, ACCENT_KEY = 0xFFFF3B47, ACCENT_DOWN = 0xFFFF7078, ACCENT_TEXT = 0xFFFF6B75;
-
     private LinearLayout buildRemote() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
@@ -326,122 +342,11 @@ public class MainActivity extends Activity {
         rOpenConfig.setOnClickListener(v -> select(TAB_CONFIG));
         r.addView(rOpenConfig);
 
-        rControls = new LinearLayout(this);
-        LinearLayout c = (LinearLayout) rControls;
+        LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-
-        // the body of the remote
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setGravity(Gravity.CENTER_HORIZONTAL);
-        body.setPadding(dp(16), dp(16), dp(16), dp(22));
-        body.setBackground(rounded(PANEL, 30));
-        c.addView(body, new LinearLayout.LayoutParams(-1, -2));
-
-        // the display: what is playing, and the progress bar (drag it to seek)
-        LinearLayout screen = new LinearLayout(this);
-        screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setPadding(dp(16), dp(14), dp(16), dp(10));
-        screen.setBackground(rounded(SCREEN, 18));
-        body.addView(screen, new LinearLayout.LayoutParams(-1, -2));
-        rApp = text("", 12, true);
-        rApp.setTextColor(ACCENT_TEXT);
-        screen.addView(rApp);
-        rTitle = text("", 20, true);
-        screen.addView(rTitle);
-        rSub = text("", 13, false);
-        screen.addView(rSub);
-        LinearLayout prog = new LinearLayout(this);
-        prog.setGravity(Gravity.CENTER_VERTICAL);
-        rElapsed = text("0:00", 12, false);
-        rTotal = text("0:00", 12, false);
-        rSeek = new SeekBar(this);
-        tint(rSeek);
-        prog.addView(rElapsed);
-        prog.addView(rSeek, new LinearLayout.LayoutParams(0, -2, 1f));
-        prog.addView(rTotal);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-        pl.topMargin = dp(10);
-        screen.addView(prog, pl);
-        rSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) { if (fromUser) rElapsed.setText(fmt(progress)); }
-            public void onStartTrackingTouch(SeekBar sb) { dragging = true; }
-            public void onStopTrackingTouch(SeekBar sb) {
-                dragging = false;
-                sb.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                pPos = sb.getProgress(); pStamp = SystemClock.elapsedRealtime();
-                ignorePushUntil = pStamp + 1500; // do not jump back to a push that was sent before the seek
-                command("{\"cmd\":\"seek\",\"pos\":" + sb.getProgress() + "}");
-            }
-        });
-
-        // the keys: a big play/pause in the middle with ten seconds back and forward at its sides,
-        // and previous / stop / next below
-        rBack = roundText("−10", 58, KEY, KEY_DOWN);
-        rPlay = roundIcon(R.drawable.ic_play, 96, ACCENT_KEY, ACCENT_DOWN);
-        rFwd = roundText("+10", 58, KEY, KEY_DOWN);
-        LinearLayout k1 = keyRow(rBack, rPlay, rFwd, 18);
-        LinearLayout.LayoutParams k1l = new LinearLayout.LayoutParams(-2, -2);
-        k1l.topMargin = dp(24);
-        body.addView(k1, k1l);
-        rPrev = roundIcon(R.drawable.ic_prev, 58, KEY, KEY_DOWN);
-        rStop = roundIcon(R.drawable.ic_stop, 58, KEY, KEY_DOWN);
-        rNext = roundIcon(R.drawable.ic_next, 58, KEY, KEY_DOWN);
-        LinearLayout k2 = keyRow(rPrev, rStop, rNext, 18);
-        LinearLayout.LayoutParams k2l = new LinearLayout.LayoutParams(-2, -2);
-        k2l.topMargin = dp(16);
-        body.addView(k2, k2l);
-        key(rPrev, () -> command("{\"cmd\":\"prev\"}"));
-        key(rNext, () -> command("{\"cmd\":\"next\"}"));
-        key(rPlay, () -> command("{\"cmd\":\"toggle\"}"));
-        key(rStop, () -> command("{\"cmd\":\"stop\"}"));
-        // ten seconds: through the media session when the app allows seeking, otherwise with the rewind / fast-forward keys
-        key(rBack, () -> command(pCanSeek ? "{\"cmd\":\"skip\",\"delta\":-10000}" : "{\"cmd\":\"rew\"}"));
-        key(rFwd, () -> command(pCanSeek ? "{\"cmd\":\"skip\",\"delta\":10000}" : "{\"cmd\":\"ff\"}"));
-
-        // volume: a rocker (plus on top, minus below, the level between) and a mute key; held keys repeat
-        LinearLayout rocker = new LinearLayout(this);
-        rocker.setOrientation(LinearLayout.VERTICAL);
-        rocker.setGravity(Gravity.CENTER_HORIZONTAL);
-        rocker.setBackground(rounded(SCREEN, 40));
-        rVolUp = rockerKey(R.drawable.ic_vol_up);
-        rVolDown = rockerKey(R.drawable.ic_vol_down);
-        rVolText = text("0", 18, true);
-        rVolText.setGravity(Gravity.CENTER);
-        rocker.addView(rVolUp, new LinearLayout.LayoutParams(dp(76), dp(66)));
-        rocker.addView(rVolText, new LinearLayout.LayoutParams(dp(76), -2));
-        rocker.addView(rVolDown, new LinearLayout.LayoutParams(dp(76), dp(66)));
-        rMute = roundIcon(R.drawable.ic_mute, 58, KEY, KEY_DOWN);
-        LinearLayout vrow = new LinearLayout(this);
-        vrow.setGravity(Gravity.CENTER_VERTICAL);
-        vrow.addView(rocker, new LinearLayout.LayoutParams(dp(76), dp(200)));
-        View gap = new View(this);
-        vrow.addView(gap, new LinearLayout.LayoutParams(dp(40), 1));
-        LinearLayout side = new LinearLayout(this);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setGravity(Gravity.CENTER_HORIZONTAL);
-        side.addView(rMute, new LinearLayout.LayoutParams(dp(58), dp(58)));
-        TextView ml = text("Mute", 11, false);
-        ml.setGravity(Gravity.CENTER);
-        side.addView(ml);
-        vrow.addView(side);
-        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2);
-        vl.topMargin = dp(26);
-        body.addView(vrow, vl);
-        hold(rVolUp, () -> command("{\"cmd\":\"volume\",\"delta\":" + volumeStep() + "}"));
-        hold(rVolDown, () -> command("{\"cmd\":\"volume\",\"delta\":-" + volumeStep() + "}"));
-        key(rMute, () -> command("{\"cmd\":\"mute\"}"));
-        rVol = new SeekBar(this);
-        rVol.setMax(100);
-        tint(rVol);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
-        sl.topMargin = dp(18);
-        body.addView(rVol, sl);
-        rVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) { if (fromUser) rVolText.setText(String.valueOf(Math.round(progress * 100f / vMax))); }
-            public void onStartTrackingTouch(SeekBar sb) { volDragging = true; }
-            public void onStopTrackingTouch(SeekBar sb) { volDragging = false; command("{\"cmd\":\"volume\",\"set\":" + Math.round(sb.getProgress() * 100f / vMax) + "}"); }
-        });
+        rControls = c;
+        skinHost = new FrameLayout(this);
+        c.addView(skinHost, new LinearLayout.LayoutParams(-1, -2));
 
         // a link from the clipboard: just a button
         rClip = button("Send link from clipboard");
@@ -449,122 +354,44 @@ public class MainActivity extends Activity {
         cl.topMargin = dp(20);
         c.addView(rClip, cl);
         rClip.setOnClickListener(x -> sendClipboard());
+        r.addView(c);
 
-        r.addView(rControls);
-        renderRemote();
+        applySkin(p.getString("skin", RemoteSkin.DEFAULT));
         return r;
     }
 
-    // ---- the look and feel of the keys ----
-
-    private android.graphics.drawable.GradientDrawable shape(int color, boolean oval, int radiusDp) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setShape(oval ? android.graphics.drawable.GradientDrawable.OVAL : android.graphics.drawable.GradientDrawable.RECTANGLE);
-        d.setColor(color);
-        if (!oval) d.setCornerRadius(dp(radiusDp));
-        return d;
+    /** Builds the skin with this id into the Remote tab (the look of the remote; chosen in the Config tab). */
+    private void applySkin(String id) {
+        skinId = id;
+        skin = RemoteSkin.create(id);
+        skinHost.removeAllViews();
+        skinHost.addView(skin.build(this, actions));
+        renderRemote();
     }
 
-    private android.graphics.drawable.Drawable rounded(int color, int radiusDp) { return shape(color, false, radiusDp); }
-
-    /** A key's background: the colour, a lighter one while pressed. */
-    private android.graphics.drawable.Drawable keyBackground(int fill, int pressed, boolean oval) {
-        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
-        sl.addState(new int[]{android.R.attr.state_pressed}, shape(pressed, oval, 40));
-        sl.addState(new int[]{}, shape(fill, oval, 40));
-        return sl;
-    }
-
-    private ImageButton roundIcon(int icon, int sizeDp, int fill, int pressed) {
-        ImageButton b = new ImageButton(this);
-        b.setImageResource(icon);
-        b.setColorFilter(0xFFFFFFFF);
-        b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        b.setBackground(keyBackground(fill, pressed, true));
-        int pad = dp(sizeDp * 28 / 100);
-        b.setPadding(pad, pad, pad, pad);
-        b.setStateListAnimator(null);
-        return b;
-    }
-
-    private Button roundText(String label, int sizeDp, int fill, int pressed) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(15);
-        b.setTypeface(null, Typeface.BOLD);
-        b.setTextColor(0xFFFFFFFF);
-        b.setBackground(keyBackground(fill, pressed, true));
-        b.setPadding(0, 0, 0, 0);
-        b.setStateListAnimator(null);
-        return b;
-    }
-
-    /** One of the two halves of the volume rocker: no background of its own, a lighter patch while pressed. */
-    private ImageButton rockerKey(int icon) {
-        ImageButton b = new ImageButton(this);
-        b.setImageResource(icon);
-        b.setColorFilter(0xFFFFFFFF);
-        b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
-        sl.addState(new int[]{android.R.attr.state_pressed}, shape(KEY_DOWN, false, 34));
-        sl.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0x00000000));
-        b.setBackground(sl);
-        int pad = dp(16);
-        b.setPadding(pad, pad, pad, pad);
-        b.setStateListAnimator(null);
-        return b;
-    }
-
-    /** Three round keys side by side. */
-    private LinearLayout keyRow(View a, View b, View c, int gapDp) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER);
-        for (View v : new View[]{a, b, c}) {
-            int size = v == rPlay ? 96 : 58;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(size), dp(size));
-            if (v != a) lp.leftMargin = dp(gapDp);
-            row.addView(v, lp);
+    /** What the keys of a skin do. */
+    private final RemoteActions actions = new RemoteActions() {
+        public void toggle() { command("{\"cmd\":\"toggle\"}"); }
+        public void stop() { command("{\"cmd\":\"stop\"}"); }
+        public void next() { command("{\"cmd\":\"next\"}"); }
+        public void previous() { command("{\"cmd\":\"prev\"}"); }
+        // ten seconds: through the media session when the app allows seeking, otherwise with the rewind / fast-forward keys
+        public void back() { command(model.canSeek ? "{\"cmd\":\"skip\",\"delta\":-10000}" : "{\"cmd\":\"rew\"}"); }
+        public void forward() { command(model.canSeek ? "{\"cmd\":\"skip\",\"delta\":10000}" : "{\"cmd\":\"ff\"}"); }
+        public void seek(long ms) {
+            model.pos = ms; model.stamp = SystemClock.elapsedRealtime();
+            ignorePushUntil = model.stamp + 1500; // do not jump back to a push that was sent before the seek
+            command("{\"cmd\":\"seek\",\"pos\":" + ms + "}");
         }
-        return row;
-    }
-
-    /** Every key press gives a small vibration, like pressing a button. */
-    private void key(View v, Runnable action) {
-        v.setOnClickListener(x -> { x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); action.run(); });
-    }
-
-    /** A key that repeats while it is held (the volume keys): once at once, then after a short pause about six times a second. */
-    private void hold(View v, Runnable action) {
-        final Runnable repeat = new Runnable() { @Override public void run() { action.run(); v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); ui.postDelayed(this, 160); } };
-        v.setOnTouchListener((x, e) -> {
-            switch (e.getActionMasked()) {
-                case android.view.MotionEvent.ACTION_DOWN:
-                    x.setPressed(true);
-                    x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    if (x.isEnabled()) { action.run(); ui.postDelayed(repeat, 450); }
-                    return true;
-                case android.view.MotionEvent.ACTION_UP:
-                case android.view.MotionEvent.ACTION_CANCEL:
-                    x.setPressed(false);
-                    ui.removeCallbacks(repeat);
-                    return true;
-                default: return true;
-            }
-        });
-    }
-
-    /** The red of the app for the sliders. */
-    private void tint(SeekBar sb) {
-        android.content.res.ColorStateList red = android.content.res.ColorStateList.valueOf(ACCENT_TEXT);
-        sb.setProgressTintList(red);
-        sb.setThumbTintList(red);
-    }
+        public void volume(int delta) { command("{\"cmd\":\"volume\",\"delta\":" + delta + "}"); }
+        public void volumeSet(int percent) { command("{\"cmd\":\"volume\",\"set\":" + percent + "}"); }
+        public void mute() { command("{\"cmd\":\"mute\"}"); }
+    };
 
     private void startRemote() {
         if (remote != null) return;
         cfg = Store.load(this);
-        pActive = false; pState = ""; pAccess = true;
+        model.active = false; model.state = ""; model.access = true; model.connected = false;
         if (!configured()) { connState = RemoteClient.State.STOPPED_CONFIG; connDetail = ""; renderRemote(); return; }
         connState = RemoteClient.State.CONNECTING; connDetail = "";
         renderRemote();
@@ -590,7 +417,8 @@ public class MainActivity extends Activity {
             cfg = Store.load(this); refresh();
             showWarning(detail);
         }
-        if (st != RemoteClient.State.CONNECTED) { pActive = false; pState = ""; }
+        model.connected = st == RemoteClient.State.CONNECTED;
+        if (!model.connected) { model.active = false; model.state = ""; }
         renderRemote();
     }
 
@@ -599,22 +427,22 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject(json);
             switch (o.optString("type")) {
                 case "hello":
-                    pAccess = o.optBoolean("access", true);
+                    model.access = o.optBoolean("access", true);
                     command("{\"cmd\":\"state\"}");
                     command("{\"cmd\":\"playback\"}");
                     break;
                 case "playback":
-                    pAccess = o.optBoolean("access", true);
-                    pActive = o.optBoolean("active", false);
-                    if (SystemClock.elapsedRealtime() < ignorePushUntil && pActive) { /* a seek is under way: keep the position we set */ }
-                    else if (pActive) { pPos = o.optLong("pos", -1); pStamp = SystemClock.elapsedRealtime(); }
-                    if (pActive) {
-                        pApp = o.optString("app"); pTitle = o.optString("title"); pSub = o.optString("subtitle");
-                        pState = o.optString("state"); pDur = o.optLong("dur", 0); pCanSeek = o.optBoolean("canSeek", false);
+                    model.access = o.optBoolean("access", true);
+                    model.active = o.optBoolean("active", false);
+                    if (SystemClock.elapsedRealtime() < ignorePushUntil && model.active) { /* a seek is under way: keep the position we set */ }
+                    else if (model.active) { model.pos = o.optLong("pos", -1); model.stamp = SystemClock.elapsedRealtime(); }
+                    if (model.active) {
+                        model.app = o.optString("app"); model.title = o.optString("title"); model.subtitle = o.optString("subtitle");
+                        model.state = o.optString("state"); model.dur = o.optLong("dur", 0); model.canSeek = o.optBoolean("canSeek", false);
                     }
                     break;
                 case "volume":
-                    vMax = Math.max(1, o.optInt("max", 100)); vLevel = o.optInt("level"); vMuted = o.optBoolean("muted", false);
+                    model.max = Math.max(1, o.optInt("max", 100)); model.level = o.optInt("level"); model.muted = o.optBoolean("muted", false);
                     break;
                 default: return;
             }
@@ -624,33 +452,14 @@ public class MainActivity extends Activity {
 
     private void command(String json) { if (remote != null) remote.send(json); }
 
-    /** One step per press, like the TV's own remote (the same for the on-screen buttons and the phone's volume buttons). */
-    private int volumeStep() { return 1; }
-
-    private static String fmt(long ms) {
-        long s = Math.max(0, ms) / 1000;
-        return s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
-    }
-
-    /** The position now: the last one the TV reported plus the time that has passed while playing. */
-    private long position() {
-        long pos = pPos;
-        if ("playing".equals(pState) && pos >= 0) pos += SystemClock.elapsedRealtime() - pStamp;
-        return pDur > 0 ? Math.max(0, Math.min(pos, pDur)) : Math.max(0, pos);
-    }
-
-    private void updateProgress() {
-        if (!pActive || dragging || rSeek == null) return;
-        long pos = position();
-        rSeek.setProgress((int) pos);
-        rElapsed.setText(fmt(pos));
-    }
+    private void updateProgress() { if (skin != null) skin.tick(model); }
 
     /** Draws everything on the Remote tab from the current state. */
     private void renderRemote() {
         if (rStatus == null) return;
         boolean unset = connState == RemoteClient.State.STOPPED_CONFIG && !configured();
         boolean ok = connState == RemoteClient.State.CONNECTED;
+        model.connected = ok;
         rSetup.setVisibility(unset ? View.VISIBLE : View.GONE);
         rOpenConfig.setVisibility(unset || connState == RemoteClient.State.STOPPED_CERT || connState == RemoteClient.State.STOPPED_AUTH ? View.VISIBLE : View.GONE);
         rControls.setVisibility(unset ? View.GONE : View.VISIBLE);
@@ -660,29 +469,17 @@ public class MainActivity extends Activity {
             case RETRYING: rStatus.setText("○ " + connDetail + " Trying again…"); rStatus.setTextColor(0xFFFFB86B); break;
             default: rStatus.setText(unset ? "" : "✗ " + connDetail); rStatus.setTextColor(0xFFFF8A92); break;
         }
-        rHint.setText(ok && !pAccess ? "Progress and seeking need “Remote access” on the TV (Notification access for VideoDrop). The buttons and the volume work without it." : "");
+        rHint.setText(ok && !model.access ? "Progress and seeking need “Remote access” on the TV (Notification access for VideoDrop). The buttons and the volume work without it." : "");
         rHint.setVisibility(rHint.getText().length() == 0 ? View.GONE : View.VISIBLE);
 
-        rApp.setText(pActive ? pApp.toUpperCase(Locale.ROOT) : "");
-        rTitle.setText(pActive ? pTitle : ok ? (pAccess ? "Nothing is playing" : "") : "");
-        rSub.setText(pActive ? pSub : "");
-        rSub.setVisibility(pActive && !pSub.isEmpty() ? View.VISIBLE : View.GONE);
-        boolean seekable = ok && pActive && pCanSeek && pDur > 0;
-        rSeek.setEnabled(seekable);
-        rSeek.setMax((int) Math.max(1, pDur));
-        rTotal.setText(pActive && pDur > 0 ? fmt(pDur) : "–:––");
-        if (!pActive) { rSeek.setProgress(0); rElapsed.setText("0:00"); } else updateProgress();
-        rPlay.setImageResource("playing".equals(pState) || "buffering".equals(pState) ? R.drawable.ic_pause : R.drawable.ic_play);
-        for (View b : new View[]{rPrev, rBack, rPlay, rFwd, rNext, rStop, rVolDown, rVolUp, rMute, rVol}) { b.setEnabled(ok); b.setAlpha(ok ? 1f : 0.4f); }
-        rMute.setBackground(keyBackground(vMuted ? ACCENT_KEY : KEY, vMuted ? ACCENT_DOWN : KEY_DOWN, true)); // lit while muted
-        if (!volDragging) { rVol.setMax(vMax); rVol.setProgress(vLevel); rVolText.setText(String.valueOf(Math.round(vLevel * 100f / vMax))); }
+        if (skin != null) skin.render(model);
         rClip.setEnabled(configured());
     }
 
     // the phone's volume buttons control the TV's volume while the Remote tab is open
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (tab == TAB_REMOTE && remote != null && remote.connected() && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
-            command("{\"cmd\":\"volume\",\"delta\":" + (keyCode == KeyEvent.KEYCODE_VOLUME_UP ? "" : "-") + volumeStep() + "}");
+            actions.volume(keyCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1); // one step per press, like the TV's own remote
             return true;
         }
         return super.onKeyDown(keyCode, event);
