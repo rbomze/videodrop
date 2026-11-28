@@ -2,14 +2,12 @@ package com.rbomze.videodropper;
 
 import android.content.Context;
 import android.graphics.*;
-import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * A row of glowing LED cells: a level or a progress bar that can be dragged, and, when nothing is to be shown,
- * a scanner whose light sweeps back and forth (like the front of KITT).
+ * A row of glowing LED cells: a level or a progress bar that can be dragged.
  */
 final class LedBar extends View {
     interface Listener {
@@ -20,13 +18,9 @@ final class LedBar extends View {
     private final int cells, color;
     private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG), lit = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float value;
-    private boolean scanning, touchable, dragging, attached;
+    private boolean touchable, dragging;
     private int lastCell = -1;
     private Listener listener;
-    private final long started = SystemClock.elapsedRealtime();
-    private final Runnable animate = new Runnable() {
-        @Override public void run() { invalidate(); if (scanning && attached) postOnAnimation(this); }
-    };
 
     LedBar(Context c, int cells, int color) {
         super(c);
@@ -45,32 +39,16 @@ final class LedBar extends View {
         value = v; invalidate();
     }
 
-    void setScanning(boolean on) {
-        if (on == scanning) return;
-        scanning = on;
-        if (on && attached) postOnAnimation(animate); else invalidate();
-    }
-
-    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); attached = true; if (scanning) postOnAnimation(animate); }
-    @Override protected void onDetachedFromWindow() { attached = false; super.onDetachedFromWindow(); }
-
     @Override protected void onDraw(Canvas c) {
         float pad = 4 * getResources().getDisplayMetrics().density, w = getWidth() - 2 * pad, h = getHeight() - 2 * pad;
         float cw = w / cells, gap = cw * 0.22f;
-        double sweep = 0;
-        if (scanning) { // 0..cells-1 and back, every 1.6 s
-            double ph = ((SystemClock.elapsedRealtime() - started) % 1600) / 1600.0 * 2;
-            sweep = (ph <= 1 ? ph : 2 - ph) * (cells - 1);
-        }
         for (int i = 0; i < cells; i++) {
             float x = pad + i * cw;
             RectF r = new RectF(x + gap / 2, pad, x + cw - gap / 2, pad + h);
             c.drawRoundRect(r, cw * 0.18f, cw * 0.18f, dim);
-            float on;
-            if (scanning) on = (float) Math.max(0, 1 - Math.abs(i - sweep) / 4.0);
-            else on = i < Math.round(value * cells) ? 1f : 0f;
+            float on = i < Math.round(value * cells) ? 1f : 0f;
             if (on <= 0.02f) continue;
-            boolean head = !scanning && i == Math.round(value * cells) - 1 && touchable;
+            boolean head = i == Math.round(value * cells) - 1 && touchable;
             int a = (int) (0xFF * on);
             glow.setColor(color); glow.setAlpha((int) (0xC0 * on));
             c.drawRoundRect(r, cw * 0.18f, cw * 0.18f, glow);

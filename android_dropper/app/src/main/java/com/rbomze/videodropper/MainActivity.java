@@ -459,11 +459,12 @@ public class MainActivity extends Activity {
         boolean ok = connState == RemoteClient.State.CONNECTED;
         model.connected = ok;
         model.configured = configured();
-        model.link = ok ? 1 : connState == RemoteClient.State.CONNECTING || connState == RemoteClient.State.RETRYING ? 2 : 0;
         rSetup.setVisibility(unset ? View.VISIBLE : View.GONE);
         rOpenConfig.setVisibility(unset || connState == RemoteClient.State.STOPPED_CERT || connState == RemoteClient.State.STOPPED_AUTH ? View.VISIBLE : View.GONE);
         rControls.setVisibility(unset ? View.GONE : View.VISIBLE);
-        rStatus.setVisibility(ok && skin != null && skin.hasLamp() ? View.GONE : View.VISIBLE); // the lamp says it
+        // a skin that shows LINK itself needs no text line that comes and goes (it would move the remote)
+        boolean linkShown = skin != null && skin.showsLink() && (ok || connState == RemoteClient.State.CONNECTING || connState == RemoteClient.State.RETRYING);
+        rStatus.setVisibility(linkShown ? View.GONE : View.VISIBLE);
         switch (connState) {
             case CONNECTED: rStatus.setText("● Connected"); rStatus.setTextColor(0xFF6BE08A); break;
             case CONNECTING: rStatus.setText("Connecting to the TV…"); rStatus.setTextColor(0xFFAAAAAA); break;

@@ -8,8 +8,6 @@ final class RemoteModel {
     boolean connected;
     /** The TV is set up (address and trust), so a link can be sent even without a connection. */
     boolean configured;
-    /** The state of the link for a lamp: 0 off / failed, 1 connected, 2 connecting or trying again. */
-    int link;
     /** The TV may read what is playing (Notification access); without it there is no title, progress or seeking. */
     boolean access = true;
     boolean active, canSeek;

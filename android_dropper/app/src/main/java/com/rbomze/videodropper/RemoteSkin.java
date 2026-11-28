@@ -29,8 +29,8 @@ abstract class RemoteSkin {
     /** Builds the remote. */
     abstract View build(Context context, RemoteActions actions);
 
-    /** True when the skin shows the connection as a lamp: the app then hides its own "Connected" line. */
-    boolean hasLamp() { return false; }
+    /** True when the skin shows the connection itself (LINK): the app then hides its own "Connecting / Connected" line, which would move the remote. */
+    boolean showsLink() { return false; }
 
     /** Something changed (a message from the TV, the connection): draw it. */
     abstract void render(RemoteModel m);

@@ -12,24 +12,23 @@ import android.widget.*;
 import java.util.Locale;
 
 /**
- * An 80s remote with an LCD strip: red glowing seven-segment digits, an LED bar with a scanner light that sweeps
- * back and forth (KITT), black keys with thin neon outlines (Tron).
+ * An 80s remote with an LCD strip: red glowing seven-segment digits, an LED bar, black keys with thin neon outlines (Tron).
  */
 final class RetroSkin extends RemoteSkin {
     private static final int RED = 0xFFFF2B2B, ORANGE = 0xFFFF7A1A, BODY_TOP = 0xFF17171E, BODY_BOTTOM = 0xFF07070A, LCD = 0xFF120406, DIM = 0xFF5A1A1A;
 
     private SegmentText elapsed, total, volNum;
     private LedBar progress, volBar;
-    private TextView app, title, sub, annPlay, annPause, annMute, annLink;
+    private Ticker title;
+    private TextView app, sub, annPlay, annPause, annMute, annLink;
     private ImageButton play, prev, next, stop, volUp, volDown, mute;
     private Button back, fwd;
     private ImageButton clip;
-    private LampView lamp;
     private boolean dragging, volDragging;
     private RemoteModel last = new RemoteModel();
     private android.os.Handler ui;
 
-    @Override boolean hasLamp() { return true; }
+    @Override boolean showsLink() { return true; }
 
     @Override String label() { return "Retro (LED)"; }
 
@@ -46,12 +45,7 @@ final class RetroSkin extends RemoteSkin {
         // the model label, like on a real remote
         TextView model = mono("VIDEODROP   VD-1000", 11, 0xFF8A8A99);
         model.setLetterSpacing(0.2f);
-        LinearLayout top = new LinearLayout(ctx);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(model, new LinearLayout.LayoutParams(0, -2, 1f));
-        lamp = new LampView(ctx); // the connection, as an LED lamp
-        top.addView(lamp, new LinearLayout.LayoutParams(dp(26), dp(26)));
-        body.addView(top);
+        body.addView(model);
 
         // stripes of the 80s
         LinearLayout stripes = new LinearLayout(ctx);
@@ -99,14 +93,12 @@ final class RetroSkin extends RemoteSkin {
         lcd.addView(times, tl);
 
         app = mono("", 11, ORANGE);
-        title = mono("", 16, RED);
-        title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.MARQUEE); title.setMarqueeRepeatLimit(-1); title.setSelected(true);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        sub = mono("", 12, 0xFFC04040);
+        title = new Ticker(ctx, 16, RED);
+        sub = mono(" ", 12, 0xFFC04040);
         sub.setSingleLine(true); sub.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(6);
         lcd.addView(app, al);
-        lcd.addView(title);
+        lcd.addView(title, new LinearLayout.LayoutParams(-1, -2));
         lcd.addView(sub);
 
         progress = new LedBar(ctx, 36, RED);
@@ -146,6 +138,7 @@ final class RetroSkin extends RemoteSkin {
         body.addView(vrow, new LinearLayout.LayoutParams(-1, -2));
         volDown = iconKey(R.drawable.ic_vol_down, false); mute = iconKey(R.drawable.ic_mute, false); volUp = iconKey(R.drawable.ic_vol_up, false);
         addKeys(body, 8, 56, volDown, mute, volUp);
+        hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1)); key(mute, a::mute);
         // clipboard, config and one spare key (not used yet), a third of the width each
         clip = iconKey(R.drawable.ic_clipboard, false);
         ImageButton cfgKey = iconKey(R.drawable.ic_settings, false);
@@ -163,17 +156,14 @@ final class RetroSkin extends RemoteSkin {
         annPause.setTextColor(m.active && "paused".equals(m.state) ? RED : DIM);
         annMute.setTextColor(m.muted ? RED : DIM);
         annLink.setTextColor(ok ? ORANGE : DIM);
-        lamp.setState(m.link);
         clip.setEnabled(m.configured); clip.setAlpha(m.configured ? 1f : 0.4f);
         app.setText(m.active ? m.app.toUpperCase(Locale.ROOT) : "");
         title.setText(m.active ? m.title.toUpperCase(Locale.ROOT) : ok && m.access ? "NOTHING PLAYING" : ok ? "" : "NO LINK");
-        title.setSelected(true);
         sub.setText(m.active ? m.subtitle.toUpperCase(Locale.ROOT) : "");
-        sub.setVisibility(m.active && !m.subtitle.isEmpty() ? View.VISIBLE : View.GONE);
+        sub.setVisibility(View.VISIBLE); // an empty line keeps its place, so nothing moves
         total.set(m.active && m.dur > 0 ? hms(m.dur) : "-:--:--");
         if (!m.active) elapsed.set("-:--:--"); else tick(m);
         progress.setEnabled(ok && m.active && m.canSeek && m.dur > 0);
-        progress.setScanning(!m.active || !ok);
         play.setImageResource(m.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
         for (View v : new View[]{prev, back, play, fwd, next, stop, volDown, volUp, mute, volBar}) { v.setEnabled(ok); v.setAlpha(ok ? 1f : 0.4f); }
         mute.setBackground(neon(m.muted ? 0x66FF2B2B : 0x00000000, 0xFFFF2B2B, m.muted ? 0xFFFF8A8A : 0xFFFF2B2B));

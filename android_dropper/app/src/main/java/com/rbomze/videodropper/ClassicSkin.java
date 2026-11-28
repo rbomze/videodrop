@@ -143,7 +143,7 @@ final class ClassicSkin extends RemoteSkin {
         app.setText(m.active ? m.app.toUpperCase(Locale.ROOT) : "");
         title.setText(m.active ? m.title : ok && m.access ? "Nothing is playing" : "");
         sub.setText(m.active ? m.subtitle : "");
-        sub.setVisibility(m.active && !m.subtitle.isEmpty() ? View.VISIBLE : View.GONE);
+        sub.setVisibility(m.active && !m.subtitle.isEmpty() ? View.VISIBLE : View.INVISIBLE); // keeps its place, so nothing moves
         seek.setEnabled(ok && m.active && m.canSeek && m.dur > 0);
         seek.setMax((int) Math.max(1, m.dur));
         total.setText(m.active && m.dur > 0 ? RemoteModel.time(m.dur) : "–:––");
