@@ -53,9 +53,14 @@ final class RemoteClient {
     void stop() {
         running = false;
         sender.shutdownNow();
-        closeSocket();
-        Thread w = worker;
-        if (w != null) w.interrupt();
+        final Socket s = socket;
+        final Thread w = worker;
+        socket = null; ws = null;
+        // Closing a TLS socket sends a final message, which Android forbids on the main thread (this is called from there).
+        new Thread(() -> {
+            if (s != null) try { s.close(); } catch (IOException ignored) {}
+            if (w != null) w.interrupt();
+        }, "remote-close").start();
     }
 
     /** Sends a command (a JSON text) to the TV; ignored while not connected. */
