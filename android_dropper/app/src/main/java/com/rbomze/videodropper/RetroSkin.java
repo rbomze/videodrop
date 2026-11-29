@@ -17,10 +17,11 @@ import java.util.Locale;
 final class RetroSkin extends RemoteSkin {
     private static final int RED = 0xFFFF2B2B, ORANGE = 0xFFFF7A1A, BODY_TOP = 0xFF17171E, BODY_BOTTOM = 0xFF07070A, LCD = 0xFF120406, DIM = 0xFF5A1A1A;
 
-    private SegmentText elapsed, total;
+    private SegmentText elapsed, total, remaining;
+    private StateGlyph glyph;
     private LedBar progress, volBar;
     private Ticker title;
-    private TextView app, sub, annPlay, annPause, annMute, annLink;
+    private TextView app, sub, annMute, annLink;
     private ImageButton play, prev, next, stop, volUp, volDown, mute;
     private Button back, fwd;
     private ImageButton clip;
@@ -68,11 +69,18 @@ final class RetroSkin extends RemoteSkin {
         lcd.setBackground(lb);
         body.addView(lcd, new LinearLayout.LayoutParams(-1, -2));
 
+        // the state symbol on the left; MUTE and LINK as plain words on the right
         LinearLayout ann = new LinearLayout(ctx);
-        annPlay = mono("PLAY", 10, DIM); annPause = mono("PAUSE", 10, DIM); annMute = mono("MUTE", 10, DIM); annLink = mono("LINK", 10, DIM);
-        for (TextView t : new TextView[]{annPlay, annPause, annMute, annLink}) {
+        ann.setGravity(Gravity.CENTER_VERTICAL);
+        glyph = new StateGlyph(ctx, RED);
+        ann.addView(glyph);
+        ann.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+        annMute = mono("MUTE", 10, DIM); annLink = mono("LINK", 10, DIM);
+        for (TextView t : new TextView[]{annMute, annLink}) {
             t.setLetterSpacing(0.1f);
-            ann.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            if (t == annLink) lp.leftMargin = dp(14);
+            ann.addView(t, lp);
         }
         lcd.addView(ann);
 
@@ -83,13 +91,12 @@ final class RetroSkin extends RemoteSkin {
         times.addView(elapsed, new LinearLayout.LayoutParams(-2, dp(54)));
         View spacer = new View(ctx);
         times.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        remaining = new SegmentText(ctx, "8:88:88", RED);
         LinearLayout tcol = new LinearLayout(ctx);
         tcol.setOrientation(LinearLayout.VERTICAL);
         tcol.setGravity(Gravity.END);
-        TextView len = mono("LENGTH", 9, DIM);
-        len.setGravity(Gravity.END);
-        tcol.addView(len);
-        tcol.addView(total, new LinearLayout.LayoutParams(-2, dp(26)));
+        tcol.addView(smallTime("TOT.", total));
+        tcol.addView(smallTime("REM.", remaining));
         times.addView(tcol);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.topMargin = dp(6);
         lcd.addView(times, tl);
@@ -108,6 +115,7 @@ final class RetroSkin extends RemoteSkin {
             long ms = (long) (f * last.dur);
             dragging = !done;
             elapsed.set(hms(ms));
+            remaining.set(hms(last.dur - ms));
             if (done) a.seek(ms);
         });
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(30)); pl.topMargin = dp(8);
@@ -118,7 +126,7 @@ final class RetroSkin extends RemoteSkin {
         play = iconKey(R.drawable.ic_play, true);
         prev = iconKey(R.drawable.ic_prev, false); next = iconKey(R.drawable.ic_next, false); stop = iconKey(R.drawable.ic_stop, false);
         addKeys(body, 18, 74, 1.3f, prev, play, next);
-        addKeys(body, 10, 56, 1f, back, stop, fwd);
+        addKeys(body, 10, 44, 0.55f, back, stop, fwd);
         key(prev, a::previous); key(next, a::next); key(play, a::toggle); key(stop, a::stop); key(back, a::back); key(fwd, a::forward);
 
         // below: four keys on the left (two by two), volume up over volume down on the right, like a real remote
@@ -136,16 +144,20 @@ final class RetroSkin extends RemoteSkin {
         hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1));
         key(mute, a::mute); key(clip, a::clipboard); key(cfgKey, a::openConfig);
 
+        // three equal columns like the rows above: the volume keys are as wide as +10; the four small keys and the level bar share the other two
         LinearLayout lower = new LinearLayout(ctx);
         lower.setMinimumHeight(dp(2 * 56 + 10));
-        LinearLayout left = new LinearLayout(ctx);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.addView(pair(mute, clip), new LinearLayout.LayoutParams(-1, 0, 1f));
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(-1, 0, 1f); l2.topMargin = dp(10);
-        left.addView(pair(cfgKey, spare), l2);
-        lower.addView(left, new LinearLayout.LayoutParams(0, -1, 2f));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(40), -1); bl.leftMargin = dp(10);
-        lower.addView(volBar, bl);
+        LinearLayout leftTwo = new LinearLayout(ctx);
+        LinearLayout block = new LinearLayout(ctx);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(pair(mute, clip), new LinearLayout.LayoutParams(dp(2 * 60 + 8), dp(46)));
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(2 * 60 + 8), dp(46)); l2.topMargin = dp(8);
+        block.addView(pair(cfgKey, spare), l2);
+        leftTwo.addView(block, new LinearLayout.LayoutParams(-2, -2));
+        FrameLayout barSlot = new FrameLayout(ctx);
+        barSlot.addView(volBar, new FrameLayout.LayoutParams(dp(40), -1, Gravity.CENTER_HORIZONTAL));
+        leftTwo.addView(barSlot, new LinearLayout.LayoutParams(0, -1, 1f));
+        lower.addView(leftTwo, new LinearLayout.LayoutParams(0, -1, 2f));
         LinearLayout right = new LinearLayout(ctx);
         right.setOrientation(LinearLayout.VERTICAL);
         right.addView(volUp, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -153,7 +165,7 @@ final class RetroSkin extends RemoteSkin {
         right.addView(volDown, rd);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -1, 1f); rl.leftMargin = dp(10);
         lower.addView(right, rl);
-        LinearLayout.LayoutParams lw = new LinearLayout.LayoutParams(-1, 0, 2.2f); lw.topMargin = dp(8);
+        LinearLayout.LayoutParams lw = new LinearLayout.LayoutParams(-1, 0, 3.4f); lw.topMargin = dp(10);
         body.addView(lower, lw);
         return body;
     }
@@ -161,8 +173,7 @@ final class RetroSkin extends RemoteSkin {
     @Override void render(RemoteModel m) {
         last = m;
         boolean ok = m.connected;
-        annPlay.setTextColor(m.active && "playing".equals(m.state) ? RED : DIM);
-        annPause.setTextColor(m.active && "paused".equals(m.state) ? RED : DIM);
+        glyph.set(!m.active ? StateGlyph.NONE : m.playing() ? StateGlyph.PLAY : "paused".equals(m.state) ? StateGlyph.PAUSE : StateGlyph.NONE);
         annMute.setTextColor(m.muted ? RED : DIM);
         annLink.setTextColor(ok ? ORANGE : DIM);
         clip.setEnabled(m.configured); clip.setAlpha(m.configured ? 1f : 0.4f);
@@ -171,7 +182,7 @@ final class RetroSkin extends RemoteSkin {
         sub.setText(m.active ? m.subtitle.toUpperCase(Locale.ROOT) : "");
         sub.setVisibility(View.VISIBLE); // an empty line keeps its place, so nothing moves
         total.set(m.active && m.dur > 0 ? hms(m.dur) : "-:--:--");
-        if (!m.active) elapsed.set("-:--:--"); else tick(m);
+        if (!m.active) { elapsed.set("-:--:--"); remaining.set("-:--:--"); } else tick(m);
         progress.setEnabled(ok && m.active && m.canSeek && m.dur > 0);
         play.setImageResource(m.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
         for (View v : new View[]{prev, back, play, fwd, next, stop, volDown, volUp, mute, volBar}) { v.setEnabled(ok); v.setAlpha(ok ? 1f : 0.4f); }
@@ -184,7 +195,19 @@ final class RetroSkin extends RemoteSkin {
         if (!m.active || dragging) return;
         long pos = m.position();
         elapsed.set(hms(pos));
+        remaining.set(m.dur > 0 ? hms(m.dur - pos) : "-:--:--");
         progress.setValue(m.dur > 0 ? pos / (float) m.dur : 0f);
+    }
+
+    /** A small label and seven-segment time on one line (TOT. / REM.). */
+    private LinearLayout smallTime(String label, SegmentText value) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l = mono(label, 9, DIM);
+        l.setPadding(0, 0, dp(6), 0);
+        row.addView(l);
+        row.addView(value, new LinearLayout.LayoutParams(-2, dp(24)));
+        return row;
     }
 
     private static String hms(long ms) {
@@ -261,7 +284,7 @@ final class RetroSkin extends RemoteSkin {
     private LinearLayout pair(View a, View b) {
         LinearLayout row = new LinearLayout(ctx);
         row.addView(a, new LinearLayout.LayoutParams(0, -1, 1f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); lp.leftMargin = dp(10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); lp.leftMargin = dp(8);
         row.addView(b, lp);
         return row;
     }
