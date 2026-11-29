@@ -347,8 +347,8 @@ public class MainActivity extends Activity {
      */
     private void updatePermButton() {
         boolean overlay = Settings.canDrawOverlays(this), listener = Playback.accessGranted(this);
-        styleButton(permBtn, overlay, "Permissions", "Grant background permissions");
-        styleButton(listenerBtn, listener, "Remote access", "Grant remote access");
+        styleButton(permBtn, overlay, "Background", "Grant background permission");
+        styleButton(listenerBtn, listener, "Remote", "Grant notification permission for remote");
         StringBuilder hint = new StringBuilder();
         if (!overlay) hint.append("Background permissions: Android needs “Display over other apps” to let VideoDrop open other apps while it runs in the background.");
         if (!listener) hint.append(hint.length() > 0 ? "\n" : "")
