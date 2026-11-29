@@ -47,6 +47,11 @@ public class MainActivity extends Activity {
     private TextView rStatus, rHint, rSetup;
     private Button rOpenConfig;
     private FrameLayout skinHost;
+    private android.hardware.camera2.CameraManager camera;
+    private String torchId;
+    private final android.hardware.camera2.CameraManager.TorchCallback torchCallback = new android.hardware.camera2.CameraManager.TorchCallback() {
+        @Override public void onTorchModeChanged(String id, boolean enabled) { if (id.equals(torchId)) { model.torch = enabled; renderRemote(); } }
+    };
     private LinearLayout bar; // the tabs
     private View rControls;
     private RemoteSkin skin;
@@ -60,6 +65,14 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = Store.prefs(this);
+        camera = (android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE);
+        try { // the camera with a flash (the back one)
+            for (String id : camera.getCameraIdList()) {
+                android.hardware.camera2.CameraCharacteristics cc = camera.getCameraCharacteristics(id);
+                if (Boolean.TRUE.equals(cc.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE))) { torchId = id; break; }
+            }
+        } catch (android.hardware.camera2.CameraAccessException ignored) {}
+        model.hasTorch = torchId != null;
         cfg = Store.load(this);
 
         LinearLayout l = new LinearLayout(this);
@@ -172,10 +185,14 @@ public class MainActivity extends Activity {
         return DropClient.validHost(cfg.ip) && DropClient.validPort(cfg.port) && !(cfg.https && DropClient.needsTrust(cfg));
     }
 
-    @Override protected void onResume() { super.onResume(); resumed = true; if (tab == TAB_REMOTE) startRemote(); }
+    @Override protected void onResume() {
+        super.onResume(); resumed = true;
+        if (torchId != null) camera.registerTorchCallback(torchCallback, ui); // tells the state of the flashlight at once, and when it changes
+        if (tab == TAB_REMOTE) startRemote();
+    }
 
     /** Leaving the app (or the screen) disconnects the remote control. */
-    @Override protected void onPause() { resumed = false; stopRemote(); super.onPause(); }
+    @Override protected void onPause() { resumed = false; stopRemote(); if (torchId != null) camera.unregisterTorchCallback(torchCallback); super.onPause(); }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
@@ -394,6 +411,10 @@ public class MainActivity extends Activity {
         public void mute() { command("{\"cmd\":\"mute\"}"); }
         public void clipboard() { sendClipboard(); }
         public void openConfig() { select(TAB_CONFIG); }
+        public void flashlight() {
+            if (torchId == null) return;
+            try { camera.setTorchMode(torchId, !model.torch); } catch (android.hardware.camera2.CameraAccessException | IllegalArgumentException ignored) {}
+        }
     };
 
     private void startRemote() {

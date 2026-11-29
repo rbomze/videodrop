@@ -21,7 +21,7 @@ final class ClassicSkin extends RemoteSkin {
     private SeekBar seek, volBar;
     private ImageButton play, prev, next, stop, volDown, volUp, mute;
     private Button back, fwd;
-    private ImageButton clip;
+    private ImageButton clip, flash;
     private boolean dragging, volDragging;
     private android.os.Handler ui;
 
@@ -131,10 +131,10 @@ final class ClassicSkin extends RemoteSkin {
         // clipboard, config and one spare key (not used yet)
         clip = roundIcon(R.drawable.ic_clipboard, 58, KEY, KEY_DOWN);
         ImageButton cfgKey = roundIcon(R.drawable.ic_settings, 58, KEY, KEY_DOWN);
-        ImageButton spare = roundIcon(0, 58, KEY, KEY_DOWN);
-        spare.setEnabled(false); spare.setAlpha(0.35f);
+        flash = roundIcon(R.drawable.ic_flashlight, 58, KEY, KEY_DOWN);
         key(clip, a::clipboard); key(cfgKey, a::openConfig);
-        addRow(body, 24, clip, cfgKey, spare);
+        key(flash, a::flashlight);
+        addRow(body, 24, clip, cfgKey, flash);
         return whole;
     }
 
@@ -147,6 +147,8 @@ final class ClassicSkin extends RemoteSkin {
         seek.setEnabled(ok && m.active && m.canSeek && m.dur > 0);
         seek.setMax((int) Math.max(1, m.dur));
         total.setText(m.active && m.dur > 0 ? RemoteModel.time(m.dur) : "–:––");
+        flash.setEnabled(m.hasTorch); flash.setAlpha(m.hasTorch ? 1f : 0.35f);
+        flash.setBackground(keyBackground(m.torch ? ACCENT_KEY : KEY, m.torch ? ACCENT_DOWN : KEY_DOWN, true));
         clip.setEnabled(m.configured); clip.setAlpha(m.configured ? 1f : 0.4f);
         if (!m.active) { seek.setProgress(0); elapsed.setText("0:00"); } else tick(m);
         play.setImageResource(m.playing() ? R.drawable.ic_pause : R.drawable.ic_play);

@@ -8,6 +8,8 @@ final class RemoteModel {
     boolean connected;
     /** The TV is set up (address and trust), so a link can be sent even without a connection. */
     boolean configured;
+    /** The phone has a flashlight, and whether it is on. */
+    boolean hasTorch, torch;
     /** The TV may read what is playing (Notification access); without it there is no title, progress or seeking. */
     boolean access = true;
     boolean active, canSeek;

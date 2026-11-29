@@ -24,7 +24,7 @@ final class RetroSkin extends RemoteSkin {
     private TextView app, sub, annMute, annLink;
     private ImageButton play, prev, next, stop, volUp, volDown, mute;
     private Button back, fwd;
-    private ImageButton clip;
+    private ImageButton clip, flash;
     private boolean dragging, volDragging;
     private RemoteModel last = new RemoteModel();
     private android.os.Handler ui;
@@ -47,7 +47,7 @@ final class RetroSkin extends RemoteSkin {
 
         // the model label, like on a real remote
         LinearLayout top = new LinearLayout(ctx);
-        TextView brand = mono("VIDEODROP", 11, 0xFF8A8A99), model = mono("VD-1000", 11, 0xFF8A8A99);
+        TextView brand = mono("VIDEODROPPER", 11, 0xFF8A8A99), model = mono("VD-1988", 11, 0xFF8A8A99);
         brand.setLetterSpacing(0.2f); model.setLetterSpacing(0.2f);
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
         top.addView(model);
@@ -142,17 +142,18 @@ final class RetroSkin extends RemoteSkin {
         mute = iconKey(R.drawable.ic_mute, false);
         clip = iconKey(R.drawable.ic_clipboard, false);
         ImageButton cfgKey = iconKey(R.drawable.ic_settings, false);
-        ImageButton spare = dummy(), spare2 = dummy(), spare3 = dummy();
+        flash = iconKey(R.drawable.ic_flashlight, false);
+        ImageButton spare2 = dummy(), spare3 = dummy();
         volUp = iconKey(R.drawable.ic_vol_up, false); volDown = iconKey(R.drawable.ic_vol_down, false);
         hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1));
-        key(mute, a::mute); key(clip, a::clipboard); key(cfgKey, a::openConfig);
+        key(mute, a::mute); key(flash, a::flashlight); key(clip, a::clipboard); key(cfgKey, a::openConfig);
 
         // below: the four small keys on the left, then the level bar right next to the volume keys, which are as wide as +10
         LinearLayout lower = new LinearLayout(ctx);
         lower.setMinimumHeight(dp(2 * 56 + 10));
         LinearLayout block = new LinearLayout(ctx); // six keys, two by three, at the left and centred vertically
         block.setOrientation(LinearLayout.VERTICAL);
-        View[][] grid = {{mute, clip}, {cfgKey, spare}, {spare2, spare3}};
+        View[][] grid = {{clip, mute}, {cfgKey, flash}, {spare2, spare3}}; // mute on the right, next to the volume
         for (int k = 0; k < grid.length; k++) {
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(2 * 76 + 8), dp(62));
             if (k > 0) rp.topMargin = dp(8);
@@ -203,6 +204,8 @@ final class RetroSkin extends RemoteSkin {
         progress.setEnabled(ok && m.active && m.canSeek && m.dur > 0);
         play.setImageResource(m.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
         for (View v : new View[]{prev, back, play, fwd, next, stop, volDown, volUp, mute, volBar}) { v.setEnabled(ok); v.setAlpha(ok ? 1f : 0.4f); }
+        flash.setEnabled(m.hasTorch); flash.setAlpha(m.hasTorch ? 1f : 0.35f);
+        flash.setBackground(neon(m.torch ? 0x66FF2B2B : 0x00000000, 0xFFFF2B2B, m.torch ? 0xFFFFD0A0 : 0xFFFF2B2B)); // lit while on
         mute.setBackground(neon(m.muted ? 0x66FF2B2B : 0x00000000, 0xFFFF2B2B, m.muted ? 0xFFFF8A8A : 0xFFFF2B2B));
         if (!volDragging) { volBar.setValue(m.percent() / 100f); volNum.set(String.valueOf(m.percent())); }
     }

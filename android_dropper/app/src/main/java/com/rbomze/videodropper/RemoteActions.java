@@ -20,4 +20,6 @@ interface RemoteActions {
     void clipboard();
     /** Opens the Config tab. */
     void openConfig();
+    /** Switches the phone's flashlight on or off. */
+    void flashlight();
 }
