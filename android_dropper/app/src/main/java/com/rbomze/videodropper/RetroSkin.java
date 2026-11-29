@@ -147,12 +147,15 @@ final class RetroSkin extends RemoteSkin {
         // below: the four small keys on the left, then the level bar right next to the volume keys, which are as wide as +10
         LinearLayout lower = new LinearLayout(ctx);
         lower.setMinimumHeight(dp(2 * 56 + 10));
-        LinearLayout block = new LinearLayout(ctx);
+        LinearLayout block = new LinearLayout(ctx); // the four keys, one under the other
         block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(pair(mute, clip), new LinearLayout.LayoutParams(dp(2 * 72 + 8), dp(54)));
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(2 * 72 + 8), dp(54)); l2.topMargin = dp(8);
-        block.addView(pair(cfgKey, spare), l2);
-        lower.addView(block, new LinearLayout.LayoutParams(-2, -2));
+        View[] four = {mute, clip, cfgKey, spare};
+        for (int k = 0; k < 4; k++) {
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(dp(84), 0, 1f);
+            if (k > 0) kp.topMargin = dp(8);
+            block.addView(four[k], kp);
+        }
+        lower.addView(block, new LinearLayout.LayoutParams(-2, -1));
         lower.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(30), -1); bl.rightMargin = dp(8);
         lower.addView(volBar, bl);
