@@ -17,7 +17,7 @@ import java.util.Locale;
 final class RetroSkin extends RemoteSkin {
     private static final int RED = 0xFFFF2B2B, ORANGE = 0xFFFF7A1A, BODY_TOP = 0xFF17171E, BODY_BOTTOM = 0xFF07070A, LCD = 0xFF120406, DIM = 0xFF5A1A1A;
 
-    private SegmentText elapsed, total, remaining;
+    private SegmentText elapsed, total, remaining, volNum;
     private StateGlyph glyph;
     private LedBar progress, volBar;
     private Ticker title;
@@ -69,11 +69,9 @@ final class RetroSkin extends RemoteSkin {
         lcd.setBackground(lb);
         body.addView(lcd, new LinearLayout.LayoutParams(-1, -2));
 
-        // the state symbol on the left; MUTE and LINK as plain words on the right
+        // MUTE and LINK as plain words on the right
         LinearLayout ann = new LinearLayout(ctx);
         ann.setGravity(Gravity.CENTER_VERTICAL);
-        glyph = new StateGlyph(ctx, RED);
-        ann.addView(glyph);
         ann.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
         annMute = mono("MUTE", 10, DIM); annLink = mono("LINK", 10, DIM);
         for (TextView t : new TextView[]{annMute, annLink}) {
@@ -88,6 +86,8 @@ final class RetroSkin extends RemoteSkin {
         times.setGravity(Gravity.CENTER_VERTICAL);
         elapsed = new SegmentText(ctx, "8:88:88", RED);
         total = new SegmentText(ctx, "8:88:88", RED);
+        glyph = new StateGlyph(ctx, RED, 44); // play / pause, left of the time
+        times.addView(glyph);
         times.addView(elapsed, new LinearLayout.LayoutParams(-2, dp(54)));
         View spacer = new View(ctx);
         times.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
@@ -133,6 +133,7 @@ final class RetroSkin extends RemoteSkin {
         volBar = new LedBar(ctx, 16, ORANGE, true); // the volume level, upright, left of the volume keys
         volBar.setListener((f, done) -> {
             volDragging = !done;
+            volNum.set(String.valueOf(Math.round(f * 100)));
             if (done) a.volumeSet(Math.round(f * 100));
         });
         mute = iconKey(R.drawable.ic_mute, false);
@@ -157,8 +158,14 @@ final class RetroSkin extends RemoteSkin {
         }
         lower.addView(block, new LinearLayout.LayoutParams(-2, -1));
         lower.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(30), -1); bl.rightMargin = dp(8);
-        lower.addView(volBar, bl);
+        LinearLayout barCol = new LinearLayout(ctx); // the level bar with its number small below it
+        barCol.setOrientation(LinearLayout.VERTICAL);
+        barCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        barCol.addView(volBar, new LinearLayout.LayoutParams(dp(30), 0, 1f));
+        volNum = new SegmentText(ctx, "888", ORANGE);
+        barCol.addView(volNum, new LinearLayout.LayoutParams(-2, dp(20)));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(44), -1); bl.rightMargin = dp(4);
+        lower.addView(barCol, bl);
         final LinearLayout right = new LinearLayout(ctx);
         right.setOrientation(LinearLayout.VERTICAL);
         right.addView(volUp, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -193,7 +200,7 @@ final class RetroSkin extends RemoteSkin {
         play.setImageResource(m.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
         for (View v : new View[]{prev, back, play, fwd, next, stop, volDown, volUp, mute, volBar}) { v.setEnabled(ok); v.setAlpha(ok ? 1f : 0.4f); }
         mute.setBackground(neon(m.muted ? 0x66FF2B2B : 0x00000000, 0xFFFF2B2B, m.muted ? 0xFFFF8A8A : 0xFFFF2B2B));
-        if (!volDragging) volBar.setValue(m.percent() / 100f);
+        if (!volDragging) { volBar.setValue(m.percent() / 100f); volNum.set(String.valueOf(m.percent())); }
     }
 
     @Override void tick(RemoteModel m) {
