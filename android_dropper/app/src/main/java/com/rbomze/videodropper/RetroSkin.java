@@ -46,9 +46,12 @@ final class RetroSkin extends RemoteSkin {
         body.setBackground(bg);
 
         // the model label, like on a real remote
-        TextView model = mono("VIDEODROP   VD-1000", 11, 0xFF8A8A99);
-        model.setLetterSpacing(0.2f);
-        body.addView(model);
+        LinearLayout top = new LinearLayout(ctx);
+        TextView brand = mono("VIDEODROP", 11, 0xFF8A8A99), model = mono("VD-1000", 11, 0xFF8A8A99);
+        brand.setLetterSpacing(0.2f); model.setLetterSpacing(0.2f);
+        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(model);
+        body.addView(top);
 
         // stripes of the 80s
         LinearLayout stripes = new LinearLayout(ctx);
@@ -86,7 +89,7 @@ final class RetroSkin extends RemoteSkin {
         times.setGravity(Gravity.CENTER_VERTICAL);
         elapsed = new SegmentText(ctx, "8:88:88", RED);
         total = new SegmentText(ctx, "8:88:88", RED);
-        glyph = new StateGlyph(ctx, RED, 44); // play / pause, left of the time
+        glyph = new StateGlyph(ctx, RED, 35); // play / pause, left of the time
         times.addView(glyph);
         times.addView(elapsed, new LinearLayout.LayoutParams(-2, dp(54)));
         View spacer = new View(ctx);
@@ -148,23 +151,22 @@ final class RetroSkin extends RemoteSkin {
         // below: the four small keys on the left, then the level bar right next to the volume keys, which are as wide as +10
         LinearLayout lower = new LinearLayout(ctx);
         lower.setMinimumHeight(dp(2 * 56 + 10));
-        LinearLayout block = new LinearLayout(ctx); // the four keys, one under the other
+        LinearLayout block = new LinearLayout(ctx); // the four keys, two by two, at the left and centred vertically
         block.setOrientation(LinearLayout.VERTICAL);
-        View[] four = {mute, clip, cfgKey, spare};
-        for (int k = 0; k < 4; k++) {
-            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(dp(84), 0, 1f);
-            if (k > 0) kp.topMargin = dp(8);
-            block.addView(four[k], kp);
-        }
-        lower.addView(block, new LinearLayout.LayoutParams(-2, -1));
+        block.addView(pair(mute, clip), new LinearLayout.LayoutParams(dp(2 * 76 + 8), dp(62)));
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(2 * 76 + 8), dp(62)); l2.topMargin = dp(8);
+        block.addView(pair(cfgKey, spare), l2);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
+        bp.gravity = Gravity.CENTER_VERTICAL;
+        lower.addView(block, bp);
         lower.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout barCol = new LinearLayout(ctx); // the level bar with its number small below it
         barCol.setOrientation(LinearLayout.VERTICAL);
         barCol.setGravity(Gravity.CENTER_HORIZONTAL);
         barCol.addView(volBar, new LinearLayout.LayoutParams(dp(30), 0, 1f));
         volNum = new SegmentText(ctx, "888", ORANGE);
-        barCol.addView(volNum, new LinearLayout.LayoutParams(-2, dp(20)));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(44), -1); bl.rightMargin = dp(4);
+        barCol.addView(volNum, new LinearLayout.LayoutParams(-2, dp(30)));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(58), -1); bl.rightMargin = dp(2);
         lower.addView(barCol, bl);
         final LinearLayout right = new LinearLayout(ctx);
         right.setOrientation(LinearLayout.VERTICAL);
