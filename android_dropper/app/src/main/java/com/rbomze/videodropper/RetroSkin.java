@@ -142,8 +142,7 @@ final class RetroSkin extends RemoteSkin {
         mute = iconKey(R.drawable.ic_mute, false);
         clip = iconKey(R.drawable.ic_clipboard, false);
         ImageButton cfgKey = iconKey(R.drawable.ic_settings, false);
-        ImageButton spare = iconKey(0, false);
-        spare.setEnabled(false); spare.setAlpha(0.35f);
+        ImageButton spare = dummy(), spare2 = dummy(), spare3 = dummy();
         volUp = iconKey(R.drawable.ic_vol_up, false); volDown = iconKey(R.drawable.ic_vol_down, false);
         hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1));
         key(mute, a::mute); key(clip, a::clipboard); key(cfgKey, a::openConfig);
@@ -151,11 +150,14 @@ final class RetroSkin extends RemoteSkin {
         // below: the four small keys on the left, then the level bar right next to the volume keys, which are as wide as +10
         LinearLayout lower = new LinearLayout(ctx);
         lower.setMinimumHeight(dp(2 * 56 + 10));
-        LinearLayout block = new LinearLayout(ctx); // the four keys, two by two, at the left and centred vertically
+        LinearLayout block = new LinearLayout(ctx); // six keys, two by three, at the left and centred vertically
         block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(pair(mute, clip), new LinearLayout.LayoutParams(dp(2 * 76 + 8), dp(62)));
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(2 * 76 + 8), dp(62)); l2.topMargin = dp(8);
-        block.addView(pair(cfgKey, spare), l2);
+        View[][] grid = {{mute, clip}, {cfgKey, spare}, {spare2, spare3}};
+        for (int k = 0; k < grid.length; k++) {
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(2 * 76 + 8), dp(62));
+            if (k > 0) rp.topMargin = dp(8);
+            block.addView(pair(grid[k][0], grid[k][1]), rp);
+        }
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
         bp.gravity = Gravity.CENTER_VERTICAL;
         lower.addView(block, bp);
@@ -262,7 +264,7 @@ final class RetroSkin extends RemoteSkin {
         b.setImageResource(icon);
         b.setColorFilter(0xFFFF6A5A);
         b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        b.setBackground(keyBackground(big));
+        b.setBackground(keyBackground(false)); // the same outline as every key; only the icon is larger on the big one
         int pad = dp(big ? 18 : 14);
         b.setPadding(pad, pad, pad, pad);
         b.setStateListAnimator(null);
@@ -293,6 +295,13 @@ final class RetroSkin extends RemoteSkin {
         }
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, 0, weight); rl.topMargin = dp(topDp);
         body.addView(row, rl);
+    }
+
+    /** A key with no function yet: dimmed, does nothing. */
+    private ImageButton dummy() {
+        ImageButton b = iconKey(0, false);
+        b.setEnabled(false); b.setAlpha(0.35f);
+        return b;
     }
 
     /** Two keys side by side. */
