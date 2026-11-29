@@ -24,6 +24,16 @@
             </intent-filter>
         </activity>
 
+        <!-- second share target: the same, and when the TV has accepted the link, the app comes to the front on the Remote tab -->
+        <activity-alias android:name=".ShareRemote" android:targetActivity=".ShareActivity" android:exported="true"
+            android:label="VideoDropper + Remote">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- setup link from the QR code in the VideoDrop app on the TV: videodrop://setup?h=...&p=...&t=...&f=... -->
         <activity android:name=".ProvisionActivity" android:exported="true" android:label="VideoDropper"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true"

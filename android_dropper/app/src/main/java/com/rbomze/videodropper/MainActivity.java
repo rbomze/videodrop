@@ -24,6 +24,8 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     static final String EXTRA_WARNING = "warning";
+    /** Set by the "VideoDropper + Remote" share target after the TV has taken the link: open on the Remote tab. */
+    static final String EXTRA_REMOTE = "remote";
 
     private SharedPreferences p;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -199,6 +201,7 @@ public class MainActivity extends Activity {
         setIntent(i);
         String w = i.getStringExtra(EXTRA_WARNING);
         if (w != null) { cfg = Store.load(this); refresh(); showWarning(w); select(TAB_CONFIG); }
+        else if (i.getBooleanExtra(EXTRA_REMOTE, false)) select(TAB_REMOTE); // came from "VideoDropper + Remote" after the TV took the link
     }
 
     // ---- editing ----
