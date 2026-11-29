@@ -126,7 +126,7 @@ final class RetroSkin extends RemoteSkin {
         play = iconKey(R.drawable.ic_play, true);
         prev = iconKey(R.drawable.ic_prev, false); next = iconKey(R.drawable.ic_next, false); stop = iconKey(R.drawable.ic_stop, false);
         addKeys(body, 18, 74, 1.3f, prev, play, next);
-        addKeys(body, 10, 44, 0.55f, back, stop, fwd);
+        addKeys(body, 10, 52, 0.85f, back, stop, fwd);
         key(prev, a::previous); key(next, a::next); key(play, a::toggle); key(stop, a::stop); key(back, a::back); key(fwd, a::forward);
 
         // below: four keys on the left (two by two), volume up over volume down on the right, like a real remote
@@ -144,28 +144,31 @@ final class RetroSkin extends RemoteSkin {
         hold(volUp, () -> a.volume(1)); hold(volDown, () -> a.volume(-1));
         key(mute, a::mute); key(clip, a::clipboard); key(cfgKey, a::openConfig);
 
-        // three equal columns like the rows above: the volume keys are as wide as +10; the four small keys and the level bar share the other two
+        // below: the four small keys on the left, then the level bar right next to the volume keys, which are as wide as +10
         LinearLayout lower = new LinearLayout(ctx);
         lower.setMinimumHeight(dp(2 * 56 + 10));
-        LinearLayout leftTwo = new LinearLayout(ctx);
         LinearLayout block = new LinearLayout(ctx);
         block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(pair(mute, clip), new LinearLayout.LayoutParams(dp(2 * 60 + 8), dp(46)));
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(2 * 60 + 8), dp(46)); l2.topMargin = dp(8);
+        block.addView(pair(mute, clip), new LinearLayout.LayoutParams(dp(2 * 72 + 8), dp(54)));
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(2 * 72 + 8), dp(54)); l2.topMargin = dp(8);
         block.addView(pair(cfgKey, spare), l2);
-        leftTwo.addView(block, new LinearLayout.LayoutParams(-2, -2));
-        FrameLayout barSlot = new FrameLayout(ctx);
-        barSlot.addView(volBar, new FrameLayout.LayoutParams(dp(40), -1, Gravity.CENTER_HORIZONTAL));
-        leftTwo.addView(barSlot, new LinearLayout.LayoutParams(0, -1, 1f));
-        lower.addView(leftTwo, new LinearLayout.LayoutParams(0, -1, 2f));
-        LinearLayout right = new LinearLayout(ctx);
+        lower.addView(block, new LinearLayout.LayoutParams(-2, -2));
+        lower.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(30), -1); bl.rightMargin = dp(8);
+        lower.addView(volBar, bl);
+        final LinearLayout right = new LinearLayout(ctx);
         right.setOrientation(LinearLayout.VERTICAL);
         right.addView(volUp, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams rd = new LinearLayout.LayoutParams(-1, 0, 1f); rd.topMargin = dp(10);
         right.addView(volDown, rd);
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -1, 1f); rl.leftMargin = dp(10);
-        lower.addView(right, rl);
-        LinearLayout.LayoutParams lw = new LinearLayout.LayoutParams(-1, 0, 3.4f); lw.topMargin = dp(10);
+        lower.addView(right, new LinearLayout.LayoutParams(dp(100), -1));
+        // the volume keys are exactly as wide as one of the three keys of the rows above
+        lower.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int third = (r - l - 2 * dp(10)) / 3;
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) right.getLayoutParams();
+            if (third > 0 && lp.width != third) { lp.width = third; right.setLayoutParams(lp); }
+        });
+        LinearLayout.LayoutParams lw = new LinearLayout.LayoutParams(-1, 0, 2.8f); lw.topMargin = dp(10);
         body.addView(lower, lw);
         return body;
     }
