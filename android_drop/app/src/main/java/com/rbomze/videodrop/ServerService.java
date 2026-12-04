@@ -13,6 +13,9 @@ import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 public class ServerService extends Service {
     static final String TEST_URL = "testurl";
@@ -22,11 +25,13 @@ public class ServerService extends Service {
         + "<h1>\u2713 VideoDrop is reachable</h1><p>This browser now trusts the connection to your TV.</p>"
         + "<p>You can close this tab now.</p></div></body></html>";
 
-    // rate limiting: 3 failures within 60 s -> silently ignore that IP for 240 s
-    static final int MAX_FAILS = 3;
-    static final long WINDOW_MS = 60_000, BLOCK_MS = 240_000;
-    private final Map<String, ArrayDeque<Long>> fails = new HashMap<>();
-    private final Map<String, Long> blockedUntil = new HashMap<>();
+    // wrong passwords: 3 within 60 s -> that IP is ignored for 240 s (see Gate)
+    private final Gate gate = new Gate();
+
+    // a request must be complete and answered within this time, however slowly its bytes arrive
+    static final int REQUEST_LIMIT_S = 10;
+    private static final ScheduledThreadPoolExecutor DEADLINES = new ScheduledThreadPoolExecutor(1);
+    static { DEADLINES.setRemoveOnCancelPolicy(true); }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile ServerSocket server;
@@ -70,32 +75,14 @@ public class ServerService extends Service {
             server = s;
             while (!s.isClosed()) {
                 Socket c = s.accept();
-                new Thread(() -> handle(c)).start();
+                String ip = c.getInetAddress().getHostAddress();
+                if (!gate.enter(ip)) { // too many connections: close it at once
+                    try { c.close(); } catch (IOException ignored) {}
+                    continue;
+                }
+                new Thread(() -> { try { handle(c); } finally { gate.leave(ip); } }).start();
             }
         } catch (IOException e) { /* closed or bind failure */ }
-    }
-
-    private synchronized boolean isBlocked(String ip) {
-        Long until = blockedUntil.get(ip);
-        if (until == null) return false;
-        if (System.currentTimeMillis() < until) return true;
-        blockedUntil.remove(ip);
-        return false;
-    }
-
-    /** Records a failure; returns true if this failure triggers a block. */
-    private synchronized boolean recordFailure(String ip) {
-        long now = System.currentTimeMillis();
-        ArrayDeque<Long> q = fails.get(ip);
-        if (q == null) { q = new ArrayDeque<>(); fails.put(ip, q); }
-        q.add(now);
-        while (!q.isEmpty() && now - q.peekFirst() > WINDOW_MS) q.removeFirst();
-        if (q.size() >= MAX_FAILS) {
-            blockedUntil.put(ip, now + BLOCK_MS);
-            fails.remove(ip);
-            return true;
-        }
-        return false;
     }
 
     private void toast(String msg) {
@@ -103,9 +90,11 @@ public class ServerService extends Service {
     }
 
     private void handle(Socket c) {
+        // closing the socket ends a read that is waiting
+        ScheduledFuture<?> limit = DEADLINES.schedule(() -> { try { c.close(); } catch (IOException ignored) {} }, REQUEST_LIMIT_S, TimeUnit.SECONDS);
         try (Socket sock = c) {
             String ip = sock.getInetAddress().getHostAddress();
-            if (isBlocked(ip)) return; // silent: close without any response
+            if (gate.isBlocked(ip, SystemClock.elapsedRealtime())) return; // silent: close without any response
 
             sock.setSoTimeout(5000);
             BufferedInputStream bin = new BufferedInputStream(sock.getInputStream());
@@ -144,7 +133,7 @@ public class ServerService extends Service {
             }
             Map<String, String> hdr = readHeaders(conn);
             if (method.equals("GET") && parts.length >= 2) {
-                if ("websocket".equalsIgnoreCase(hdr.get("upgrade"))) { remote(sock, conn, ip, hdr); return; }
+                if ("websocket".equalsIgnoreCase(hdr.get("upgrade"))) { remote(sock, conn, ip, hdr, limit); return; }
                 // Never a drop. A static page, so that a browser can open the address once and accept the certificate.
                 if (parts[1].startsWith("/favicon")) { code = 404; body = ""; }
                 else { code = 200; ctype = "text/html; charset=utf-8"; body = TEST_PAGE; }
@@ -153,9 +142,10 @@ public class ServerService extends Service {
                 int len = 0;
                 try { len = Integer.parseInt(hdr.getOrDefault("content-length", "0")); } catch (NumberFormatException ignored) {}
                 String url = new String(conn.readBody(Math.max(0, Math.min(len, 4096))).getBytes("ISO-8859-1"), "UTF-8").trim();
-                if (!token.equals(hdr.get("x-token"))) {
+                Gate.Auth auth = authorize(ip, hdr.get("x-token"));
+                if (auth == Gate.Auth.BLOCKED) return; // blocked meanwhile: silent, even if this password is right
+                if (auth != Gate.Auth.OK) {
                     code = 403; body = "bad password";
-                    wrongPassword(ip);
                 } else if (TEST_URL.equals(url)) {
                     // connection/password/certificate check: never opens anything
                     code = 200; body = "ok";
@@ -167,14 +157,16 @@ public class ServerService extends Service {
             }
             respond(conn, code, ctype, body);
             conn.close();
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        } finally { limit.cancel(false); }
     }
 
     /** The request headers (names in lower case), up to a blank line. */
     private static Map<String, String> readHeaders(Conn conn) throws IOException {
         Map<String, String> h = new HashMap<>();
         String line;
-        while (h.size() < 64 && (line = conn.readLine()) != null && !line.isEmpty()) {
+        // count the LINES: repeating one header would never make the map larger
+        for (int n = 0; n < 64 && (line = conn.readLine()) != null && !line.isEmpty(); n++) {
             int colon = line.indexOf(':');
             if (colon > 0) h.put(line.substring(0, colon).trim().toLowerCase(Locale.ROOT), line.substring(colon + 1).trim());
         }
@@ -190,26 +182,32 @@ public class ServerService extends Service {
         if (payload.length > 0) conn.write(payload);
     }
 
-    /** A wrong password: counts towards the block, is logged and shown. */
-    private void wrongPassword(String ip) {
-        boolean blocked = recordFailure(ip);
-        DropLog.add(ip + "  ✗ wrong password" + (blocked ? " – blocked for 4 min" : ""));
-        toast("VideoDrop: rejected request from " + ip);
+    /** Compares the password; a wrong one counts towards the block, is logged and shown. */
+    private Gate.Auth authorize(String ip, String given) {
+        Gate.Auth auth = gate.check(ip, token, given, SystemClock.elapsedRealtime());
+        if (auth == Gate.Auth.WRONG || auth == Gate.Auth.WRONG_NOW_BLOCKED) {
+            DropLog.add(ip + "  ✗ wrong password" + (auth == Gate.Auth.WRONG_NOW_BLOCKED ? " – blocked for 4 min" : ""));
+            toast("VideoDrop: rejected request from " + ip);
+        }
+        return auth;
     }
 
     /**
      * A remote control session: the connection is upgraded to a WebSocket (same port, same password in the
      * X-Token header). The phone sends commands as JSON text messages; the TV answers.
      */
-    private void remote(Socket sock, Conn conn, String ip, Map<String, String> h) throws IOException {
+    private void remote(Socket sock, Conn conn, String ip, Map<String, String> h, ScheduledFuture<?> limit) throws IOException {
         String key = h.get("sec-websocket-key");
         boolean valid = h.getOrDefault("connection", "").toLowerCase(Locale.ROOT).contains("upgrade")
             && "13".equals(h.get("sec-websocket-version")) && key != null && key.length() == 24;
         if (!valid) { respond(conn, 400, "text/plain", "bad websocket request"); conn.close(); return; }
-        if (!token.equals(h.get("x-token"))) { wrongPassword(ip); respond(conn, 403, "text/plain", "bad password"); conn.close(); return; }
-        if (remotes.size() >= WS_MAX_CONNECTIONS) { respond(conn, 503, "text/plain", "too many connections"); conn.close(); return; }
-
-        remotes.add(sock);
+        Gate.Auth auth = authorize(ip, h.get("x-token"));
+        if (auth == Gate.Auth.BLOCKED) return;
+        if (auth != Gate.Auth.OK) { respond(conn, 403, "text/plain", "bad password"); conn.close(); return; }
+        boolean room;
+        synchronized (remotes) { room = remotes.size() < WS_MAX_CONNECTIONS && remotes.add(sock); }
+        if (!room) { respond(conn, 503, "text/plain", "too many connections"); conn.close(); return; }
+        limit.cancel(false); // a remote control session stays open; it has its own idle timeout
         try {
             conn.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
                 + WebSocket.acceptKey(key) + "\r\n\r\n").getBytes("UTF-8"));
