@@ -70,8 +70,8 @@ interface Conn {
             SSLEngineResult.HandshakeStatus hs = engine.getHandshakeStatus();
             while (hs != SSLEngineResult.HandshakeStatus.FINISHED && hs != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
                 switch (hs) {
-                    case NEED_UNWRAP: hs = unwrap().getHandshakeStatus(); break;
-                    case NEED_WRAP: hs = wrap(EMPTY).getHandshakeStatus(); break;
+                    case NEED_UNWRAP: hs = open(unwrap()).getHandshakeStatus(); break;
+                    case NEED_WRAP: hs = open(wrap(EMPTY)).getHandshakeStatus(); break;
                     case NEED_TASK: {
                         Runnable t;
                         while ((t = engine.getDelegatedTask()) != null) t.run();
@@ -81,6 +81,12 @@ interface Conn {
                     default: throw new IOException("unexpected TLS state " + hs);
                 }
             }
+        }
+
+        /** A closed engine consumes and produces nothing from then on: a loop around it would never end. */
+        private static SSLEngineResult open(SSLEngineResult r) throws IOException {
+            if (r.getStatus() == SSLEngineResult.Status.CLOSED) throw new IOException("TLS connection is closed");
+            return r;
         }
 
         private SSLEngineResult unwrap() throws IOException {
@@ -116,7 +122,9 @@ interface Conn {
             while (true) {
                 if (reading && appIn.hasRemaining()) return appIn.get() & 0xff;
                 appIn.clear(); reading = false;
-                if (unwrap().getStatus() == SSLEngineResult.Status.CLOSED) return -1;
+                SSLEngineResult r = unwrap();
+                if (r.getStatus() == SSLEngineResult.Status.CLOSED) return -1;
+                if (r.bytesConsumed() == 0 && r.bytesProduced() == 0) throw new IOException("TLS makes no progress");
                 appIn.flip(); reading = true;
             }
         }
@@ -127,7 +135,10 @@ interface Conn {
 
         public void write(byte[] b) throws IOException {
             ByteBuffer src = ByteBuffer.wrap(b);
-            while (src.hasRemaining()) wrap(src);
+            while (src.hasRemaining()) {
+                SSLEngineResult r = open(wrap(src)); // after the other side has closed, nothing can be sent any more
+                if (r.bytesConsumed() == 0 && r.bytesProduced() == 0) throw new IOException("TLS makes no progress");
+            }
         }
 
         public void close() {
